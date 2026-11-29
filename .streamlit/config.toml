@@ -1,0 +1,20 @@
+[server]
+address = "127.0.0.1"
+port = 8501
+runOnSave = false
+showEmailPrompt = false
+
+[browser]
+gatherUsageStats = false
+serverAddress = "127.0.0.1"
+
+[client]
+toolbarMode = "minimal"
+showErrorDetails = "none"
+
+[theme]
+base = "light"
+primaryColor = "#126657"
+backgroundColor = "#FBFCFA"
+secondaryBackgroundColor = "#EFF3EF"
+textColor = "#1A302C"
