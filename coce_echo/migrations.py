@@ -15,3 +15,10 @@ MIGRATIONS = (
         "INSERT INTO workspace (id, active_project_id) VALUES (1, 1)",
     ),
 )
+
+# Discovery is one atomic upgrade of an existing Foundation database.
+from .discovery.profiles import SCHEMA as PROFILE_SCHEMA
+from .discovery.queries import SCHEMA as QUERY_SCHEMA
+from .discovery.schema import SCHEMA as REGISTRY_SCHEMA
+
+MIGRATIONS += (PROFILE_SCHEMA + QUERY_SCHEMA + REGISTRY_SCHEMA,)

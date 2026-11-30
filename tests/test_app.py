@@ -51,7 +51,8 @@ def test_navigation_exposes_every_planned_module(app):
         app.radio(key="section").set_value(module).run()
         assert not app.exception
         assert app.title[0].value == module
-        assert app.info
+        if module != "Discovery":
+            assert app.info
     app.radio(key="section").set_value("Проекты").run()
     assert app.button(key="edit")
 
