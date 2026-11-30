@@ -92,7 +92,7 @@ def test_upgrade_from_05_preserves_audit(tmp_path):
         old.execute("""INSERT INTO intelligence_audits(project_id,site_url,token,report)
                        VALUES(1,'https://example.org/','saved','{"findings":[]}')""")
     with open_database(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 6
+        assert db.execute("PRAGMA user_version").fetchone()[0] >= 6
         assert store.load(db,1,1)["audit_token"] == "saved"
         assert library.assets(db,1) == [] and library.history(db,1) == []
         assert not db.execute("PRAGMA foreign_key_check").fetchall()

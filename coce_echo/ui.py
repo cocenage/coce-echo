@@ -83,7 +83,7 @@ def render_workspace(db: sqlite3.Connection, logger: logging.Logger) -> None:
 
     with st.sidebar:
         st.header("Coce Echo")
-        st.caption(f"Версия {__version__} · Image Engine")
+        st.caption(f"Версия {__version__} · Optimizer")
         st.selectbox(
             "Активный проект", list(by_id), key="project_picker",
             format_func=lambda i: f"{by_id[i].name} · {by_id[i].city} (№{i})",
@@ -117,6 +117,10 @@ def render_workspace(db: sqlite3.Connection, logger: logging.Logger) -> None:
             st.error(f"Не удалось загрузить зависимости Image Engine ({error}). Запустите scripts/install.ps1.")
         else:
             render_media(db, project.id)
+    elif section == "Optimizer":
+        from .optimizer.ui import render_optimizer
+
+        render_optimizer(db, project.id)
     else:
         st.title(section)
         st.write(MODULES[section])

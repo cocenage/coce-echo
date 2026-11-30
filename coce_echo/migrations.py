@@ -38,3 +38,7 @@ MIGRATIONS += (INTELLIGENCE_SCHEMA,)
 from .media.library import SCHEMA as MEDIA_SCHEMA
 
 MIGRATIONS += (MEDIA_SCHEMA,)
+
+from .optimizer.schema import SCHEMA as OPTIMIZER_SCHEMA
+
+MIGRATIONS += (OPTIMIZER_SCHEMA,)
