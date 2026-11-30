@@ -6,6 +6,7 @@ from io import StringIO
 from pathlib import Path
 
 import streamlit as st
+from coce_echo import research
 
 from coce_echo.database import open_database
 from coce_echo.discovery.profiles import get_profile
@@ -20,6 +21,9 @@ STATUSES = {
     "partial": "Завершено частично", "cancelled": "Отменено", "failed": "Ошибка",
 }
 ACTIVE = {"queued", "running"}
+BATCH_STATUSES = {"queued": "Ожидает", "running": "Исследуется", "data": "Получены данные",
+                  "partial": "Частичные данные", "robots_denied": "Запрещено robots.txt",
+                  "unavailable": "Недоступен", "external_required": "Требуется внешнее исследование"}
 PAGE_COLUMNS = {
     "url": "URL", "final_url": "Конечный URL", "status_code": "HTTP",
     "depth": "Глубина", "response_bytes": "Размер, байт", "elapsed_ms": "Время, мс", "error": "Ошибка",
@@ -74,6 +78,12 @@ def _results(path, project_id, scan_id, was_active):
                 st.rerun(scope="app")
 
     status = STATUSES[scan["status"]]
+    excluded = st.checkbox("Исключить этот снимок из Semantic и Intelligence", value=bool(scan["excluded_from_analysis"]),
+                           key=f"exclude_scan_{project_id}_{scan_id}")
+    if excluded != bool(scan["excluded_from_analysis"]):
+        with open_database(path) as db:
+            research.set_scan_excluded(db, project_id, scan_id, excluded)
+        st.rerun(scope="app")
     attempted, maximum = scan["attempted"], scan["settings"]["max_pages"]
     fraction = 1.0 if scan["status"] == "completed" else min(1.0, attempted / maximum)
     st.progress(fraction, text=f"{status} · обработано {attempted} из {maximum} · снимков {len(pages)}")
@@ -81,6 +91,8 @@ def _results(path, project_id, scan_id, was_active):
         with st.expander("Robots.txt, Sitemap и ошибки"):
             for note in scan["notes"]:
                 st.text(note)
+    elif scan["status"] == "failed":
+        st.warning("Сканирование завершилось без данных. Проверьте доступность сайта и журнал приложения.")
     if pages:
         st.dataframe([{label: row[key] for key, label in PAGE_COLUMNS.items()} for row in pages], hide_index=True)
         rows = {row["id"]: row for row in pages}
@@ -95,6 +107,15 @@ def _results(path, project_id, scan_id, was_active):
     )
     if was_active and scan["status"] not in ACTIVE:
         st.rerun(scope="app")
+
+
+def _batch_results(path, project_id, bid):
+    with open_database(path) as db:
+        items = research.batch_items(db, project_id, bid)
+    st.dataframe([{"Источник": row["original_url"], "Состояние": BATCH_STATUSES[row["state"]],
+                   "Снимок №": row["scan_id"], "Причина": row["reason"]} for row in items], hide_index=True)
+    if any(row["state"] in {"queued", "running"} for row in items):
+        st.caption("Пакет выполняется: состояние обновляется автоматически.")
 
 
 def render_crawler(db, project_id, logger):
@@ -122,6 +143,24 @@ def render_crawler(db, project_id, logger):
             launch(path, project_id, scan_id, logger)
             st.session_state[f"crawl_history_{project_id}"] = scan_id
             st.rerun()
+    with st.expander("Пакетное исследование источников Discovery"):
+        sources = {row["id"]: row for row in list_sources(db, project_id)}
+        selected_sources = st.multiselect("Источники", list(sources),
+                                          format_func=lambda i: f"№{i} · {sources[i]['original_url']} ({sources[i]['source_type']})",
+                                          key=f"batch_sources_{project_id}")
+        st.caption("Сайты сканируются последовательно с проверкой robots.txt. Карты, соцсети, справочники и каталоги получают статус внешнего исследования.")
+        if st.button("Начать пакетное исследование", disabled=busy or not selected_sources):
+            batch_id = research.create_batch(db, project_id, selected_sources)
+            research.launch_batch(path, project_id, batch_id, storage.ScanSettings(max_pages, max_depth, delay, timeout))
+            st.session_state[f"batch_history_{project_id}"] = batch_id
+            st.rerun()
+        batches = research.list_batches(db, project_id)
+        if batches:
+            bid = st.selectbox("История пакетов", [b["id"] for b in batches],
+                               format_func=lambda i: f"Пакет №{i}", key=f"batch_history_{project_id}")
+            items = research.batch_items(db, project_id, bid)
+            active = any(row["state"] in {"queued", "running"} for row in items)
+            st.fragment(_batch_results, run_every=1 if active else None)(path, project_id, bid)
     if scans:
         histories = {row["id"]: row for row in scans}
         selected = st.selectbox(

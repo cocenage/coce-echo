@@ -48,6 +48,13 @@ def test_generate_queries_uses_profile_and_seven_categories():
     assert len({row['text'].casefold().replace('ё', 'е') for row in generated}) == len(generated)
 
 
+def test_generate_queries_does_not_repeat_city_inside_geography():
+    profile = {'organization_name': 'Зал', 'city': 'Пыть-Ях', 'geography': 'Пыть-ях',
+               'region': 'ХМАО', 'categories': ['Фитнес Пыть-Ях']}
+    generated = queries.generate_queries(profile)
+    assert all(row['text'].casefold().count('пыть-ях') <= 1 for row in generated)
+
+
 def test_saving_queries_deduplicates_and_preserves_user_edits(db):
     generated = [{'text': ' Ёлка   Пыть-Ях ', 'category': 'Брендовые', 'enabled': True}]
     only, = queries.save_queries(db, 1, generated + [{'text': 'елка пыть-ях', 'category': 'Брендовые', 'enabled': True}])

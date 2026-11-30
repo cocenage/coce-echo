@@ -110,10 +110,12 @@ def _clusters(db, pid):
 
 def _scan_labels(db, pid):
     return {s["id"]: f'№{s["id"]} · {s["site_url"]} · {s["created_at"]}'
-            for s in crawl.list_scans(db, pid) if s["status"] in {"completed", "partial", "cancelled"}}
+            for s in crawl.list_scans(db, pid) if s["status"] in {"completed", "partial", "cancelled"}
+            and not s["excluded_from_analysis"]}
 
 
 def _import_export(db, pid):
+    from coce_echo import research
     keys = storage.keywords(db, pid)
     clusters = _cluster_names(db, pid)
     st.download_button("Экспорт ядра CSV", lambda: exchange.export_csv(keys, clusters),
@@ -125,6 +127,8 @@ def _import_export(db, pid):
         rows = [{"phrase": query["text"], "source_ref": str(query["id"])}
                 for query in list_queries(db, pid) if query["enabled"]]
         _save(f'Новых ключей: {storage.add_keywords(db, pid, rows, "discovery")}.')
+    if st.button("Добавить кандидатов из внешних исследований"):
+        _save(f'Новых кандидатов: {storage.add_keywords(db, pid, research.semantic_rows(db, pid), "external_research")}.')
     scans = _scan_labels(db, pid)
     if scans:
         scan = st.selectbox("Сканирование для извлечения фраз", list(scans), format_func=scans.get, key=f"extract_{pid}")

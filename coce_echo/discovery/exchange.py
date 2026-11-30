@@ -184,7 +184,7 @@ def preview_import(db: sqlite3.Connection, project_id: int, raw: str | bytes, fo
 
 def import_data(db: sqlite3.Connection, project_id: int, raw: str | bytes, format: str = "json") -> dict:
     payload = parse_import(raw, format)
-    result = {"created": 0, "skipped": 0, "sources_created": 0, "sources_skipped": 0}
+    result = {"created": 0, "skipped": 0, "sources_created": 0, "sources_skipped": 0, "reasons": []}
     with registry.atomic(db):
         preview = _preview(db, project_id, payload)
         old_source_ids = {source["id"] for source in registry.list_sources(db, project_id)}
@@ -199,11 +199,15 @@ def import_data(db: sqlite3.Connection, project_id: int, raw: str | bytes, forma
                 exact = [match for match in matches if _same_identity(match, item["data"])]
                 if len(matches) == len(exact) == 1:
                     resolved[item["ref"]] = exact[0]["id"]
+                    result["reasons"].append(f"Организация {item['data']['name']}: уже есть в реестре (№{exact[0]['id']}).")
+                else:
+                    result["reasons"].append(f"Организация {item['data']['name']}: неоднозначное совпадение; проверьте дубли вручную.")
                 result["skipped"] += 1
         for item in preview["sources"]:
             ref = item["organization_ref"]
             if ref is not None and ref not in resolved:
                 result["sources_skipped"] += 1
+                result["reasons"].append(f"Источник {item['data']['original_url']}: организация не определена однозначно.")
                 continue
             data = {**item["data"], "organization_id": resolved.get(ref)}
             normalized = registry.normalize_url(data["original_url"])
@@ -212,6 +216,14 @@ def import_data(db: sqlite3.Connection, project_id: int, raw: str | bytes, forma
             if existing:
                 if existing["id"] not in old_source_ids and existing["organization_id"] == data["organization_id"]:
                     registry.save_source(db, project_id, data, source_id=existing["id"])
+                    result["reasons"].append(f"Источник {data['original_url']}: повторяется в импортируемом файле.")
+                elif existing["organization_id"] is None and data["organization_id"] is not None:
+                    registry.save_source(db, project_id, {"organization_id": data["organization_id"]}, source_id=existing["id"])
+                    result["reasons"].append(f"Источник {data['original_url']}: URL уже есть в реестре; добавлена связь с организацией.")
+                elif existing["organization_id"] not in (None, data["organization_id"]):
+                    result["reasons"].append(f"Источник {data['original_url']}: уже связан с другой организацией; связь сохранена.")
+                else:
+                    result["reasons"].append(f"Источник {data['original_url']}: URL уже есть в реестре.")
                 result["sources_skipped"] += 1
             else:
                 registry.save_source(db, project_id, data)

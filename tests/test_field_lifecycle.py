@@ -173,7 +173,7 @@ def test_upgrade_07_keeps_attached_media_and_audit(tmp_path, monkeypatch):
             store.attach(db, 1, pkg, ident, "website", "https://example.org", "Занятия")
             before = store.photos(db, 1, pkg)
     with open_database(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 8
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 9
         assert store.photos(db, 1, pkg) == before
         assert intelligence.load(db, 1, audit)["inputs"]["sites"][0]["scan"]["id"] == scan
         assert library.result_bytes(db, 1, ident) == library.original(db, 1, asset) == raw.getvalue()

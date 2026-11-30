@@ -41,25 +41,32 @@ def generate_queries(profile: Mapping) -> list[dict]:
             seen.add(key)
             rows.append(dict(text=text, category=category, enabled=True))
 
+    def located(subject: str, area: str = '') -> str:
+        parts = [subject]
+        for place in (city, area):
+            if place and f' {text_key(place)} ' not in f" {text_key(' '.join(parts))} ":
+                parts.append(place)
+        return ' '.join(parts)
+
     for brand in [name, *(profile.get('aliases') or [])]:
         if brand:
             add(brand, 'Брендовые')
-            add(f'{brand} {city}', 'Брендовые')
+            add(located(brand), 'Брендовые')
     for subject in subjects:
         if not subject:
             continue
-        add(f'{subject} {city} цены', 'Коммерческие')
-        add(f'{subject} {city} адрес', 'Географические')
+        add(f'{located(subject)} цены', 'Коммерческие')
+        add(f'{located(subject)} адрес', 'Географические')
         for area in (profile.get('region', ''), profile.get('geography', '')):
             if area:
-                add(f'{subject} {city} {area}', 'Географические')
-        add(f'{subject} {city} конкуренты', 'По конкурентам')
-        add(f'{subject} {city} отзывы', 'По отзывам')
-        add(f'{subject} {city} Яндекс Карты', 'По городским справочникам')
-        add(f'{subject} {city} 2ГИС', 'По городским справочникам')
+                add(located(subject, area), 'Географические')
+        add(f'{located(subject)} конкуренты', 'По конкурентам')
+        add(f'{located(subject)} отзывы', 'По отзывам')
+        add(f'{located(subject)} Яндекс Карты', 'По городским справочникам')
+        add(f'{located(subject)} 2ГИС', 'По городским справочникам')
     for service in services or subjects:
         if service:
-            add(f'{service} {city} услуги', 'По услугам')
+            add(f'{located(service)} услуги', 'По услугам')
     return rows
 
 

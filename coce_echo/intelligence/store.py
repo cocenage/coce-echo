@@ -5,6 +5,7 @@ from uuid import uuid4
 from coce_echo.crawler import storage as crawler
 from coce_echo.discovery import profiles, registry
 from coce_echo.semantic import storage as semantic
+from coce_echo import research
 
 from . import engine
 
@@ -43,18 +44,21 @@ def create(db, pid, own, rivals):
     ids = [own, *rivals]
     if len(ids) != len(set(ids)):
         raise ValueError("Каждый снимок можно выбрать один раз.")
+    has_bridge = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='research_results'").fetchone() is not None
     with registry.atomic(db):
         inputs = {"profile": profiles.get_profile(db, pid), "organizations": registry.list_organizations(db, pid),
                   "sources": registry.list_sources(db, pid), "keywords": semantic.keywords(db, pid),
-                  "clusters": semantic.clusters(db, pid), "sites": []}
+                  "clusters": semantic.clusters(db, pid), "sites": [],
+                  "external_research": research.list_results(db, pid) if has_bridge else []}
         for scan_id in ids:
             scan = crawler.get_scan(db, pid, scan_id)
-            if not scan or scan["status"] not in {"completed", "partial", "failed", "cancelled"}:
+            if not scan or scan["status"] not in {"completed", "partial", "failed", "cancelled"} or (has_bridge and scan["excluded_from_analysis"]):
                 raise ValueError("Выберите завершённый снимок текущего проекта.")
             inputs["sites"].append({"role": "own" if scan_id == own else "competitor", "scan": scan,
                                     "pages": crawler.list_pages(db, pid, scan_id)})
     comparison, findings, opportunities = engine.analyze(inputs)
-    report = dict(schema_version="0.5", rules_version="0.5.0", inputs=inputs, comparison=comparison, findings=findings)
+    report = dict(schema_version="0.5", rules_version="0.5.0", inputs=inputs, comparison=comparison, findings=findings,
+                  digital_profiles=research.compare_profiles(db, pid, [org["id"] for org in inputs["organizations"]]) if has_bridge else [])
     token = uuid4().hex
     with registry.atomic(db):
         audit_id = db.execute(

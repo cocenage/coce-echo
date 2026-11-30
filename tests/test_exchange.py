@@ -5,7 +5,7 @@ import pytest
 from coce_echo.database import open_database
 from coce_echo.discovery.exchange import export_data, import_data, preview_import, research_prompt
 from coce_echo.discovery.providers import search_links
-from coce_echo.discovery.registry import list_organizations, list_sources, save_organization
+from coce_echo.discovery.registry import list_organizations, list_sources, save_organization, save_source
 from coce_echo.projects import create_project
 
 
@@ -56,3 +56,16 @@ def test_duplicate_preview_and_prompt(tmp_path):
         prompt = research_prompt(db, 1)
         assert 'Fitnes Sfera' in prompt and 'schema_version' in prompt and 'не выдумывай' in prompt.lower()
         assert 'text=%D1%91' in search_links('ёлка')['Яндекс'].lower() or 'text=%D1%91' in search_links('ёлка')['Яндекс']
+
+
+def test_repeat_import_attaches_only_unowned_source(tmp_path):
+    with open_database(tmp_path / 'db') as db:
+        org_id = save_organization(db, 1, {'name': 'Зал', 'city': 'Омск'})
+        source_id = save_source(db, 1, {'original_url': 'https://zal.example/', 'source_type': 'website'})
+        document = json.dumps({'schema_version': '0.2', 'organizations': [
+            {'ref': 'club', 'name': 'Зал', 'city': 'Омск'}],
+            'sources': [{'organization_ref': 'club', 'original_url': 'https://zal.example/', 'source_type': 'website'}]}, ensure_ascii=False)
+        first = import_data(db, 1, document)
+        second = import_data(db, 1, document)
+        assert first['sources_skipped'] == second['sources_skipped'] == 1
+        assert next(row for row in list_sources(db, 1) if row['id'] == source_id)['organization_id'] == org_id

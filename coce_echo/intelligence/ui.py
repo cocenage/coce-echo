@@ -144,7 +144,22 @@ def _exchange(db, pid, report, widget):
 
 def render_intelligence(db, pid):
     st.title("Intelligence")
-    scans = {s["id"]: s for s in list_scans(db, pid) if s["status"] in {"completed", "partial", "failed", "cancelled"}}
+    from coce_echo import research
+    from coce_echo.discovery.registry import list_organizations
+    organizations = {row["id"]: row["name"] for row in list_organizations(db, pid)}
+    with st.expander("Сравнение цифрового присутствия организаций", expanded=not bool(organizations)):
+        chosen = st.multiselect("Организации", list(organizations), format_func=organizations.get,
+                                key=f"int_profiles_{pid}")
+        if chosen:
+            comparison = research.compare_profiles(db, pid, chosen)
+            st.dataframe([{"Организация": row["name"], "Заполненных групп сведений": row["presence"],
+                           "Услуги": ", ".join(row["services"]) or "Нет данных",
+                           "Категории": ", ".join(row["categories"]) or "Нет данных",
+                           "Описания": "; ".join(row["descriptions"]) or "Нет данных",
+                           "Площадки": ", ".join(row["platforms"]) or "Нет данных"} for row in comparison], hide_index=True)
+            st.caption("Пустые поля означают, что сведения не найдены в сохранённых источниках. Они не доказывают отсутствие услуги.")
+    scans = {s["id"]: s for s in list_scans(db, pid) if s["status"] in {"completed", "partial", "failed", "cancelled"}
+             and not s["excluded_from_analysis"]}
     profile = get_profile(db, pid)
     if scans:
         def label(i):
@@ -168,7 +183,7 @@ def render_intelligence(db, pid):
     selected = st.selectbox("История аудитов", list(history), key=f"int_history_{pid}",
                             format_func=lambda i: f'№{i} · {history[i]["site_url"]} · {history[i]["created_at"]} UTC')
     report = store.load(db, pid, selected)
-    sections = ["Обзор", "Сравнение сайтов", "Покрытие кластеров", "Технический аудит", "Возможности", "Обмен с ChatGPT"]
+    sections = ["Обзор", "Сравнение сайтов", "Цифровое присутствие", "Покрытие кластеров", "Технический аудит", "Возможности", "Обмен с ChatGPT"]
     section = st.radio("Раздел аудита", sections, key=f"int_section_{pid}")
     index = engine.evidence_index(report["inputs"])
     widget = f"int_{pid}_{selected}_{section}"
@@ -183,6 +198,17 @@ def render_intelligence(db, pid):
                           for level, label in engine.SEVERITY.items()], hide_index=True)
         elif section == "Сравнение сайтов":
             _compare(report, index, widget)
+        elif section == "Цифровое присутствие":
+            rows = report.get("digital_profiles", [])
+            if rows:
+                st.dataframe([{"Организация": row["name"], "Групп сведений": row["presence"],
+                               "Услуги": ", ".join(row["services"]) or "Нет данных",
+                               "Категории": ", ".join(row["categories"]) or "Нет данных",
+                               "Описания": "; ".join(row["descriptions"]) or "Нет данных",
+                               "Площадки": ", ".join(row["platforms"]) or "Нет данных"} for row in rows], hide_index=True)
+                st.caption("Это состояние цифровых профилей на момент создания аудита. Нет данных не означает отсутствие услуги.")
+            else:
+                st.info("В аудите нет цифровых профилей организаций.")
         elif section == "Покрытие кластеров":
             _topics(report, index, widget)
         elif section == "Технический аудит":

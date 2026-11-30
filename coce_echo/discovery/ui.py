@@ -1,5 +1,6 @@
 """Project-scoped Discovery screens."""
 import streamlit as st
+from coce_echo import research
 
 from . import profiles, queries, registry
 
@@ -127,7 +128,7 @@ def sources_page(db, pid):
 
 def render_discovery(db, pid):
     st.title("Discovery")
-    section = st.radio("Исследование", ["Профиль исследования", "Поисковые запросы", "Конкуренты", "Интернет-источники", "Импорт и экспорт", "Журнал исследований"], key=f"discovery_section_{pid}")
+    section = st.radio("Исследование", ["Профиль исследования", "Поисковые запросы", "Конкуренты", "Интернет-источники", "Цифровые профили", "Исследования источников", "Импорт и экспорт", "Журнал исследований"], key=f"discovery_section_{pid}")
     try:
         if section == "Профиль исследования":
             profile_page(db, pid)
@@ -137,6 +138,10 @@ def render_discovery(db, pid):
             organizations_page(db, pid)
         elif section == "Интернет-источники":
             sources_page(db, pid)
+        elif section == "Цифровые профили":
+            profiles_page(db, pid)
+        elif section == "Исследования источников":
+            research_page(db, pid)
         elif section == "Импорт и экспорт":
             exchange_page(db, pid)
         else:
@@ -152,7 +157,11 @@ def render_discovery(db, pid):
 def exchange_page(db, pid):
     from .exchange import export_data, import_data, preview_import, research_prompt
 
-    st.download_button("Скачать задание для ChatGPT", research_prompt(db, pid), file_name=f"research-{pid}.txt", mime="text/plain")
+    prompt = research_prompt(db, pid)
+    with st.expander("Задание Discovery для ChatGPT"):
+        st.caption("Значок копирования в блоке ниже копирует всё задание одним нажатием.")
+        st.code(prompt, language=None)
+        st.download_button("Скачать задание для ChatGPT", prompt, file_name=f"research-{pid}.txt", mime="text/plain")
     st.download_button("Экспорт реестров JSON", export_data(db, pid), file_name=f"discovery-{pid}.json", mime="application/json")
     st.caption("Импортируйте CSV с организациями или JSON формата Coce Echo 0.2. Задание содержит структуру ответа и профиль проекта.")
     upload = st.file_uploader("Файл CSV или JSON", type=["csv", "json"], max_upload_size=2, key=f"upload_{pid}")
@@ -163,9 +172,93 @@ def exchange_page(db, pid):
     format_name = "csv" if upload and upload.name.lower().endswith(".csv") else "json"
     preview = preview_import(db, pid, raw, format_name)
     st.subheader("Предварительный просмотр")
-    st.json(preview)
+    st.dataframe([{"Организация": item["data"]["name"], "Действие": "Добавить" if item["action"] == "create" else "Пропустить",
+                   "Причина": "; ".join(d["reason"] for d in item["duplicates"])} for item in preview["organizations"]], hide_index=True)
+    st.dataframe([{"Источник": item["data"]["original_url"], "Действие": "Добавить" if item["action"] == "create" else "Пропустить",
+                   "Причина": "; ".join(d["reason"] for d in item["duplicates"])} for item in preview["sources"]], hide_index=True)
     st.caption("Совпадения будут пропущены. Объединение карточек доступно после проверки в реестре конкурентов.")
     if st.button("Импортировать проверенные данные", key=f"import_apply_{pid}"):
         result = import_data(db, pid, raw, format_name)
-        st.success("Импорт завершён.")
-        st.json(result)
+        st.success(f"Импорт завершён: добавлено организаций — {result['created']}, источников — {result['sources_created']}; "
+                   f"пропущено организаций — {result['skipped']}, источников — {result['sources_skipped']}.")
+        for reason in result.get("reasons", []):
+            st.write(f"Пропуск: {reason}")
+
+
+def research_page(db, pid):
+    sources = {row["id"]: row for row in registry.list_sources(db, pid)}
+    if not sources:
+        st.info("Сначала добавьте интернет-источник в Discovery.")
+        return
+    sid = st.selectbox("Источник для исследования", list(sources),
+                       format_func=lambda i: f"№{i} · {sources[i]['original_url']}", key=f"research_source_{pid}")
+    with st.expander("Добавить факт вручную"):
+        with st.form(f"manual_fact_{pid}_{sid}"):
+            fields = sorted(research.FIELDS - {"rating"})
+            field = st.selectbox("Поле", fields)
+            value = st.text_input("Подтверждённое значение")
+            observed = st.date_input("Дата наблюдения")
+            information_source = st.text_input("Источник сведений", value="Ручная проверка")
+            limitations = st.text_input("Ограничения")
+            if st.form_submit_button("Сохранить ручной факт"):
+                rid = research.save_manual_fact(db, pid, sid, field, value, observed.isoformat(),
+                                                information_source, limitations)
+                st.success(f"Ручной факт сохранён: №{rid}.")
+    if st.button("Сформировать задание", key=f"research_new_{pid}"):
+        research.create_job(db, pid, sid)
+        st.rerun()
+    jobs = research.list_jobs(db, pid)
+    if jobs:
+        jid = st.selectbox("История заданий", [job["id"] for job in jobs],
+                           format_func=lambda i: f"№{i} · {next(j for j in jobs if j['id']==i)['original_url']} · "
+                                                 f"{next(j for j in jobs if j['id']==i)['created_at']}", key=f"research_job_{pid}")
+        job = next(j for j in jobs if j["id"] == jid)
+        st.caption("Значок копирования в блоке ниже копирует задание одним нажатием.")
+        st.code(job["prompt"], language=None)
+        st.download_button("Скачать задание", job["prompt"], file_name=f"research-source-{jid}.txt", mime="text/plain")
+        if job["result_id"]:
+            st.info(f"Связанный результат исследования: №{job['result_id']}.")
+    upload = st.file_uploader("JSON результата", type=["json"], max_upload_size=2, key=f"research_upload_{pid}")
+    pasted = st.text_area("Или вставьте JSON", key=f"research_text_{pid}")
+    raw = upload.getvalue() if upload else pasted
+    if raw:
+        try:
+            preview = research.preview_result(db, pid, raw)
+        except ValueError as error:
+            st.error(str(error))
+            return
+        st.subheader("Предварительный просмотр")
+        st.json(preview)
+        matching = [job for job in jobs if job["source_id"] == preview["source_id"] and not job["result_id"]]
+        linked = st.selectbox("Связать с заданием", [None, *(job["id"] for job in matching)],
+                              format_func=lambda i: "Без задания" if i is None else f"Задание №{i}")
+        if st.button("Импортировать результат", key=f"research_import_{pid}"):
+            result = research.import_result(db, pid, raw, linked)
+            st.success(f"Исследование источника №{result['source_id']} сохранено как результат №{result['id']}.")
+    results = research.list_results(db, pid)
+    if results:
+        st.subheader("Импортированные исследования")
+        st.dataframe([{"№": row["id"], "Источник №": row["source_id"], "Дата исследования": row["researched_at"],
+                       "Площадка": row["information_source"], "Ограничения": row["limitations"],
+                       "Задание №": row["job_id"]} for row in results], hide_index=True)
+
+
+def profiles_page(db, pid):
+    import json
+    organizations = registry.list_organizations(db, pid)
+    if not organizations:
+        st.info("Организаций пока нет.")
+        return
+    names = {row["id"]: row["name"] for row in organizations}
+    oid = st.selectbox("Организация", list(names), format_func=names.get, key=f"digital_profile_{pid}")
+    profile = research.organization_profile(db, pid, oid)
+    st.caption("Ручной ввод, внешнее исследование ChatGPT и HTTP-снимки имеют разное происхождение. Пустое поле означает отсутствие данных, а не услуги.")
+    for field, rows in profile["facts"].items():
+        st.subheader(field)
+        st.dataframe([{"Значение": json.dumps(row["value"], ensure_ascii=False) if isinstance(row["value"], (dict, list)) else row["value"],
+                       "Происхождение": row["origin"],
+                       "URL": row["source_url"], "Дата": row["observed_at"], "Площадка": row["information_source"]}
+                      for row in rows], hide_index=True)
+    if profile["conflicts"]:
+        st.warning("Обнаружены противоречащие сведения. Проверьте источники вручную.")
+        st.json(profile["conflicts"], expanded=False)

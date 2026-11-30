@@ -58,3 +58,7 @@ MIGRATIONS += ((
     "DROP TABLE optimizer_media",
     "ALTER TABLE optimizer_media_v8 RENAME TO optimizer_media",
 ),)
+
+from .research import SCHEMA as RESEARCH_SCHEMA
+
+MIGRATIONS += (RESEARCH_SCHEMA,)

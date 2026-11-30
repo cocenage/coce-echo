@@ -36,7 +36,7 @@ SCHEMA = (
     )""",
 )
 
-SOURCES = {"manual", "discovery", "crawler", "wordstat", "chatgpt"}
+SOURCES = {"manual", "discovery", "crawler", "wordstat", "chatgpt", "external_research"}
 PRIORITIES = {"low": "Низкий", "normal": "Обычный", "high": "Высокий"}
 INTENTS = {"": "Не указано", "informational": "Информационное", "commercial": "Коммерческое",
            "transactional": "Транзакционное", "navigational": "Навигационное"}
