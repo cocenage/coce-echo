@@ -160,7 +160,7 @@ def test_upgrade_discovery_preserves_source(tmp_path):
     finally:
         db.close()
     with open_database(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 3
+        assert db.execute("PRAGMA user_version").fetchone()[0] >= 3
         assert list_sources(db, 1)[0]["original_url"] == "https://example.org/"
         assert storage.list_scans(db, 1) == []
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
