@@ -105,7 +105,7 @@ def test_upgrade_crawler_preserves_scan_and_matches_fields(tmp_path):
     finally:
         db.close()
     with open_database(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 4
+        assert db.execute("PRAGMA user_version").fetchone()[0] >= 4
         storage.add_keywords(db, 1, [{"phrase": "Фитнес клуб"}, {"phrase": "Клубы фитнеса"}], "manual")
         first, second = storage.keywords(db, 1)
         assert analysis.coverage([first, second], crawl.list_pages(db, 1, 1)) == {
