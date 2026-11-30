@@ -155,7 +155,7 @@ def exchange_page(db, pid):
     st.download_button("Скачать задание для ChatGPT", research_prompt(db, pid), file_name=f"research-{pid}.txt", mime="text/plain")
     st.download_button("Экспорт реестров JSON", export_data(db, pid), file_name=f"discovery-{pid}.json", mime="application/json")
     st.caption("Импортируйте CSV с организациями или JSON формата Coce Echo 0.2. Задание содержит структуру ответа и профиль проекта.")
-    upload = st.file_uploader("Файл CSV или JSON", type=["csv", "json"], key=f"upload_{pid}")
+    upload = st.file_uploader("Файл CSV или JSON", type=["csv", "json"], max_upload_size=2, key=f"upload_{pid}")
     pasted = st.text_area("Или вставьте JSON исследования", key=f"import_text_{pid}")
     raw = upload.getvalue() if upload else pasted
     if not raw:

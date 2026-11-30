@@ -42,3 +42,19 @@ MIGRATIONS += (MEDIA_SCHEMA,)
 from .optimizer.schema import SCHEMA as OPTIMIZER_SCHEMA
 
 MIGRATIONS += (OPTIMIZER_SCHEMA,)
+
+# Require the attachment and processed photo to belong to the same project.
+MIGRATIONS += ((
+    "CREATE UNIQUE INDEX media_results_owner ON media_results(project_id, id)",
+    """CREATE TABLE optimizer_media_v8 (
+        project_id INTEGER NOT NULL, package_id INTEGER NOT NULL, result_id INTEGER NOT NULL,
+        platform TEXT NOT NULL, target TEXT NOT NULL, service TEXT NOT NULL,
+        PRIMARY KEY(package_id, result_id, platform, target, service),
+        FOREIGN KEY(project_id, package_id) REFERENCES optimizer_packages(project_id, id) ON DELETE CASCADE,
+        FOREIGN KEY(project_id, result_id) REFERENCES media_results(project_id, id)
+    )""",
+    """INSERT INTO optimizer_media_v8 SELECT project_id, package_id, result_id, platform, target, service
+       FROM optimizer_media""",
+    "DROP TABLE optimizer_media",
+    "ALTER TABLE optimizer_media_v8 RENAME TO optimizer_media",
+),)

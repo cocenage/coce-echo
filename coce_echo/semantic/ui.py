@@ -134,7 +134,7 @@ def _import_export(db, pid):
             rows = ({**row, "source_ref": f'{row["source_ref"]} · снимок №{scan}'} for row in rows)
             _save(f'Новых кандидатов: {storage.add_keywords(db, pid, rows, "crawler")}.')
     with st.form(f"semantic_wordstat_{pid}"):
-        file = st.file_uploader("Выгрузка Wordstat", type=["csv", "xlsx"])
+        file = st.file_uploader("Выгрузка Wordstat", type=["csv", "xlsx"], max_upload_size=5)
         region = st.text_input("Регион, если его нет в файле")
         if st.form_submit_button("Импорт Wordstat"):
             if file is None:
@@ -142,7 +142,7 @@ def _import_export(db, pid):
             rows = exchange.wordstat(file.getvalue(), file.name, region)
             _save(f'Новых ключей: {storage.add_keywords(db, pid, rows, "wordstat")}.')
     with st.form(f"semantic_chatgpt_{pid}"):
-        file = st.file_uploader("Файл JSON ChatGPT", type=["json"])
+        file = st.file_uploader("Файл JSON ChatGPT", type=["json"], max_upload_size=5)
         text = st.text_area("Или вставьте JSON ChatGPT")
         if st.form_submit_button("Импорт кандидатов ChatGPT"):
             try:

@@ -84,8 +84,9 @@ def begin_scan(db, project_id, scan_id):
 
 def cancel_scan(db, project_id, scan_id):
     with db:
-        db.execute("UPDATE crawl_scans SET cancel_requested=1 WHERE project_id=? AND id=? AND status IN ('queued','running')",
-                   (project_id, scan_id))
+        db.execute("""UPDATE crawl_scans SET cancel_requested=1, status='cancelled', finished_at=?
+                      WHERE project_id=? AND id=? AND status IN ('queued','running')""",
+                   (_now(), project_id, scan_id))
 
 
 def update_progress(db, project_id, scan_id, attempted, notes):
@@ -109,8 +110,10 @@ def save_page(db, project_id, scan_id, page):
         db.execute(
             """INSERT INTO crawl_pages (project_id, scan_id, url, final_url, page_key, depth,
                status_code, response_bytes, elapsed_ms, error, data)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(scan_id, page_key) DO NOTHING""",
-            (project_id, scan_id, *(page[key] for key in columns), json.dumps(page["data"], ensure_ascii=False)),
+               SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+               WHERE NOT EXISTS (SELECT 1 FROM crawl_scans WHERE project_id=? AND id=? AND cancel_requested=1)
+               ON CONFLICT(scan_id, page_key) DO NOTHING""",
+            (project_id, scan_id, *(page[key] for key in columns), json.dumps(page["data"], ensure_ascii=False), project_id, scan_id),
         )
 
 

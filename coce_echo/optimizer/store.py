@@ -84,14 +84,19 @@ def _own(report):
 def _observations(db, pid, report, *, technical=False):
     own = _own(report)
     # Only observations of this site count. A scan that never visited a URL supplies no new observation.
-    yield from db.execute("""SELECT p.* FROM crawl_pages p JOIN crawl_scans s ON s.id=p.scan_id
-                            AND s.project_id=p.project_id WHERE p.project_id=? AND s.site_url=?
+    from coce_echo.crawler.extract import same_site
+
+    rows = db.execute("""SELECT p.*, s.site_url FROM crawl_pages p JOIN crawl_scans s ON s.id=p.scan_id
+                            AND s.project_id=p.project_id WHERE p.project_id=?
                             AND s.status IN ('completed','partial','cancelled','failed')
                             AND s.id>?
                             AND (p.status_code BETWEEN 200 AND 299 OR p.status_code IN (404,410)
                                  OR (? AND p.status_code>=400))
                             ORDER BY s.id DESC, p.id DESC""",
-                          (pid, own["scan"]["site_url"], own["scan"]["id"], technical))
+                          (pid, own["scan"]["id"], technical))
+    for row in rows:
+        if same_site(own["scan"]["site_url"], row["site_url"]):
+            yield row
 
 
 def _observed_page(db, pid, report, target, current, *, technical=False):

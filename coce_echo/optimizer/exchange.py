@@ -185,6 +185,9 @@ def approved_zip(db, pid, package_id):
     with atomic(db):
         data = export_data(db, pid, package_id)
         data["changes"] = [row for row in data["changes"] if row["status"] == "approved" and not row["stale"]]
+        keyword_ids = {ident for row in data["changes"] for ident in row["keyword_ids"]}
+        keyword_ids.update(ident for photo in data["photos"] for ident in photo["keyword_ids"])
+        data["keywords"] = [key for key in semantic.keywords(db, pid) if key["id"] in keyword_ids]
         data["evidence"] = {ref: data["evidence"][ref] for row in data["changes"] for ref in row["evidence"]}
         photos, csv_data = _photo_materials(db, pid, package_id)
         output = BytesIO()

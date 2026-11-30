@@ -1,6 +1,6 @@
 # Работа с Coce Echo
 
-Coce Echo работает локально на Windows 11 с Python 3.12. Версия 0.7 включает Foundation, Discovery, Crawler, Semantic, Intelligence, Media и Optimizer. Для постановки следующей версии используйте [ROADMAP.md](ROADMAP.md).
+Coce Echo работает локально на Windows 11 с Python 3.12. Версия 0.8 включает Foundation, Discovery, Crawler, Semantic, Intelligence, Media и Optimizer. Для постановки следующей версии используйте [ROADMAP.md](ROADMAP.md).
 
 - Держите правила работы с проектами в `coce_echo/projects.py`, интерфейс — в `coce_echo/ui.py`. Хранилище можно тестировать отдельно от Streamlit.
 - При изменении схемы добавляйте в конец `MIGRATIONS` новую группу SQL-команд. Номер группы соответствует `PRAGMA user_version`. Опубликованные миграции сохраняйте без изменений. Границами транзакции управляет `database.py`.

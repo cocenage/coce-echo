@@ -188,3 +188,21 @@ def test_crawler_ui_rejects_private_address_and_opens_history(tmp_path, monkeypa
     app.run()
     assert not app.exception and app.dataframe
     assert json.loads(app.json[0].value)["Title"] == "Снимок для теста"
+
+
+def test_cancel_after_worker_disappears_keeps_only_committed_pages(tmp_path):
+    path = tmp_path / "interrupted.sqlite3"
+    url = "https://site.example/"
+    page = dict(url=url, final_url=url, page_key=url, depth=0, status_code=200,
+                response_bytes=42, elapsed_ms=5, error="", data={"title": "Сохранено"})
+    with open_database(path) as db:
+        scan = storage.create_scan(db, 1, url, storage.ScanSettings())
+        assert storage.begin_scan(db, 1, scan)
+        storage.save_page(db, 1, scan, page)
+    with open_database(path) as db:
+        storage.cancel_scan(db, 1, scan)
+        assert storage.get_scan(db, 1, scan)["status"] == "cancelled"
+        storage.save_page(db, 1, scan, {**page, "page_key": url+"late"})
+        storage.finish_scan(db, 1, scan, "completed", [])
+        assert len(storage.list_pages(db, 1, scan)) == 1
+        assert storage.get_scan(db, 1, scan)["status"] == "cancelled"

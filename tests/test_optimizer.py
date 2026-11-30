@@ -64,7 +64,7 @@ def test_migrate_06_with_saved_media(tmp_path):
         Image.new("RGB", (10, 10)).save(image, "PNG")
         ident, _ = media.add(db, 1, "test.png", image.getvalue())
     with open_database(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 7
+        assert db.execute("PRAGMA user_version").fetchone()[0] >= 7
         assert media.original(db, 1, ident) == image.getvalue()
         assert not store.packages(db, 1)
         assert not db.execute("PRAGMA foreign_key_check").fetchall()
@@ -215,3 +215,37 @@ def test_optimizer_workspace_in_app(tmp_path, monkeypatch):
     field(app.radio, "Раздел пакета").set_value("Экспорт").run()
     assert not app.exception and not app.error
     assert any("для ZIP: 1" in caption.value for caption in app.caption)
+
+
+def test_zip_excludes_keywords_used_only_by_drafts(saved):
+    db, _, pkg = saved
+    semantic.add_keywords(db, 1, [{"phrase": "Только для черновика"}], "manual")
+    key, = semantic.keywords(db, 1)
+    store.add(db, 1, pkg, proposal(keyword_ids=[key["id"]]))
+    with ZipFile(BytesIO(exchange.approved_zip(db, 1, pkg))) as archive:
+        assert json.loads(archive.read("package.json"))["keywords"] == []
+
+
+def test_stale_after_scan_started_at_target_page(saved):
+    db, _, pkg = saved
+    target = SITE + "catalog"
+    ident = store.add(db, 1, pkg, proposal(target=target))
+    latest = crawl.create_scan(db, 1, target, crawl.ScanSettings())
+    crawl.save_page(db, 1, latest, dict(url=target, final_url=target, page_key=target, depth=0,
+                    status_code=200, response_bytes=30, elapsed_ms=10, error="", data={"title": "Новый каталог"}))
+    crawl.finish_scan(db, 1, latest, "completed", [])
+    assert store.stale(db, 1, store.audit(db, 1, pkg), store.change(db, 1, pkg, ident))
+
+
+def test_database_rejects_foreign_photo_placement(saved):
+    db, _, pkg = saved
+    # A direct SQL write exercises the FK separately from the application-level ownership check.
+    other = create_project(db, "Второй", "Омск")
+    raw = BytesIO()
+    Image.new("RGB", (1, 1)).save(raw, "PNG")
+    asset, _ = media.add(db, other, "test.png", raw.getvalue())
+    with db:
+        result = db.execute("""INSERT INTO media_results(project_id,asset_id,size,filename,manifest,output)
+                               VALUES(?,?,?,?,'{}',?)""", (other, asset, len(raw.getvalue()), "test.png", raw.getvalue())).lastrowid
+    with pytest.raises(sqlite3.IntegrityError), db:
+        db.execute("INSERT INTO optimizer_media VALUES(?,?,?,?,?,?)", (1, pkg, result, "website", SITE, ""))

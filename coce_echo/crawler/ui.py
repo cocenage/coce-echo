@@ -69,7 +69,7 @@ def _results(path, project_id, scan_id, was_active):
         scan = storage.get_scan(db, project_id, scan_id)
         pages = storage.list_pages(db, project_id, scan_id)
         if scan["status"] in ACTIVE:
-            if st.button("Отменить сканирование", disabled=bool(scan["cancel_requested"])):
+            if st.button("Отменить сканирование"):
                 storage.cancel_scan(db, project_id, scan_id)
                 st.rerun(scope="app")
 
@@ -77,8 +77,6 @@ def _results(path, project_id, scan_id, was_active):
     attempted, maximum = scan["attempted"], scan["settings"]["max_pages"]
     fraction = 1.0 if scan["status"] == "completed" else min(1.0, attempted / maximum)
     st.progress(fraction, text=f"{status} · обработано {attempted} из {maximum} · снимков {len(pages)}")
-    if scan["status"] in ACTIVE and scan["cancel_requested"]:
-        st.caption("Запрошена отмена. Приложение ожидает завершения текущего запроса.")
     if scan["notes"]:
         with st.expander("Robots.txt, Sitemap и ошибки"):
             for note in scan["notes"]:
