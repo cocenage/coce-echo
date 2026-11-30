@@ -83,7 +83,7 @@ def render_workspace(db: sqlite3.Connection, logger: logging.Logger) -> None:
 
     with st.sidebar:
         st.header("Coce Echo")
-        st.caption(f"Версия {__version__} · Discovery")
+        st.caption(f"Версия {__version__} · Crawler")
         st.selectbox(
             "Активный проект", list(by_id), key="project_picker",
             format_func=lambda i: f"{by_id[i].name} · {by_id[i].city} (№{i})",
@@ -99,6 +99,9 @@ def render_workspace(db: sqlite3.Connection, logger: logging.Logger) -> None:
     elif section == "Discovery":
         from .discovery.ui import render_discovery
         render_discovery(db, project.id)
+    elif section == "Crawler":
+        from .crawler.ui import render_crawler
+        render_crawler(db, project.id, logger)
     else:
         st.title(section)
         st.write(MODULES[section])

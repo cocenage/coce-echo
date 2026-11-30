@@ -22,3 +22,7 @@ from .discovery.queries import SCHEMA as QUERY_SCHEMA
 from .discovery.schema import SCHEMA as REGISTRY_SCHEMA
 
 MIGRATIONS += (PROFILE_SCHEMA + QUERY_SCHEMA + REGISTRY_SCHEMA,)
+
+from .crawler.storage import SCHEMA as CRAWLER_SCHEMA
+
+MIGRATIONS += (CRAWLER_SCHEMA,)

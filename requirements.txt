@@ -1,1 +1,5 @@
 streamlit==1.67.0
+Scrapy==2.20.0
+beautifulsoup4==4.15.0
+trafilatura==2.4.0
+extruct==0.18.0
