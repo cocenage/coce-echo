@@ -34,3 +34,7 @@ MIGRATIONS += (SEMANTIC_SCHEMA,)
 from .intelligence.store import SCHEMA as INTELLIGENCE_SCHEMA
 
 MIGRATIONS += (INTELLIGENCE_SCHEMA,)
+
+from .media.library import SCHEMA as MEDIA_SCHEMA
+
+MIGRATIONS += (MEDIA_SCHEMA,)

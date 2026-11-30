@@ -143,7 +143,7 @@ def test_upgrade_04_preserves_keywords_and_audit_history(tmp_path):
     finally:
         db.close()
     with open_database(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 5
+        assert db.execute("PRAGMA user_version").fetchone()[0] >= 5
         first = store.create(db,1,scan,[])
         second = store.create(db,1,scan,[])
         a, b = store.load(db,1,first), store.load(db,1,second)

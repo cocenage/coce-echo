@@ -28,6 +28,10 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'The existing .venv requires Python 3.12.' }
     & $python -m pip install --disable-pip-version-check -r requirements-dev.txt
     if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed. Check the pip output above.' }
+    & $python -c "from coce_echo.media.engine import executable; import sys; sys.exit(0 if executable() else 1)"
+    if ($LASTEXITCODE -ne 0) {
+        Write-Warning 'Media needs ExifTool for metadata and processing. Install the Windows bundle and set PATH or COCE_ECHO_EXIFTOOL. See README.md.'
+    }
     Write-Host 'Coce Echo is ready. Run .\scripts\run.ps1'
 } finally {
     Pop-Location
