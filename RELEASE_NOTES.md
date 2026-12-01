@@ -40,3 +40,11 @@ git pull --ff-only origin main
 ```
 
 Резервная копия до обновления и безопасное восстановление описаны в [docs/backup-restore.md](docs/backup-restore.md).
+
+### Исправление PowerShell 5.1
+
+- Все PowerShell-скрипты проекта проверены и переведены в ASCII: устранён ParserError при декодировании UTF-8 без BOM.
+- Добавлена регрессионная проверка: PowerShell-скрипты должны быть ASCII либо UTF-8 с BOM.
+- Проверены синтаксис, выполнение install.ps1 и запуск run.ps1 в Windows PowerShell 5.1 и PowerShell 7 на отдельных тестовых каталогах данных.
+- Ограничение ExifTool сохраняется; стабильный релиз не объявлен.
+- Полный повторный прогон: 128 passed, 6 skipped (ExifTool), 2 warnings (pyRdfa). Первый прогон упёрся в PermissionError системного temp; повтор выполнен с отдельным --basetemp.
