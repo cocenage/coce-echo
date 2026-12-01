@@ -83,7 +83,7 @@ def render_workspace(db: sqlite3.Connection, logger: logging.Logger) -> None:
 
     with st.sidebar:
         st.header("Coce Echo")
-        st.caption(f"Версия {__version__} · Field Test")
+        st.caption(f"Версия {__version__}")
         st.selectbox(
             "Активный проект", list(by_id), key="project_picker",
             format_func=lambda i: f"{by_id[i].name} · {by_id[i].city} (№{i})",
@@ -121,6 +121,10 @@ def render_workspace(db: sqlite3.Connection, logger: logging.Logger) -> None:
         from .optimizer.ui import render_optimizer
 
         render_optimizer(db, project.id)
+    elif section == "Watch":
+        from .watch.ui import render_watch
+
+        render_watch(db, project.id)
     else:
         st.title(section)
         st.write(MODULES[section])
