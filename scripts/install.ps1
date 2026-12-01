@@ -14,25 +14,37 @@ try {
             }
             $launcherArgs = @()
             if ($candidate -eq 'py') { $launcherArgs = @('-3.12') }
-            & $candidate @launcherArgs -c $checkVersion
-            if ($LASTEXITCODE -eq 0) {
+            try {
+                & $candidate @launcherArgs -c $checkVersion
+                $candidateExitCode = $LASTEXITCODE
+            } catch {
+                # Windows app execution aliases may exist on PATH but fail to launch.
+                $candidateExitCode = 1
+            }
+            if ($candidateExitCode -eq 0) {
                 $launcher = $candidate
                 break
             }
         }
-        if (-not $launcher) { throw 'Install Python 3.12 for Windows and rerun setup.' }
+        if (-not $launcher) {
+            throw 'Python 3.12 не найден. Установите 64-разрядный Python 3.12 для Windows, добавьте его в PATH и повторите запуск .\scripts\install.ps1.'
+        }
         & $launcher @launcherArgs -m venv .venv
-        if ($LASTEXITCODE -ne 0) { throw 'Could not create the virtual environment.' }
+        if ($LASTEXITCODE -ne 0) { throw 'Не удалось создать виртуальное окружение .venv. Проверьте права на запись в папку проекта.' }
     }
     & $python -c $checkVersion
-    if ($LASTEXITCODE -ne 0) { throw 'The existing .venv requires Python 3.12.' }
+    if ($LASTEXITCODE -ne 0) { throw 'В .venv установлена другая версия Python. Удалите только .venv после проверки пути и повторите установку с Python 3.12.' }
     & $python -m pip install --disable-pip-version-check -r requirements-dev.txt
-    if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed. Check the pip output above.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Не удалось установить зависимости. Проверьте вывод pip, подключение к интернету и повторите запуск .\scripts\install.ps1.' }
     & $python -c "from coce_echo.media.engine import executable; import sys; sys.exit(0 if executable() else 1)"
     if ($LASTEXITCODE -ne 0) {
-        Write-Warning 'Media needs ExifTool for metadata and processing. Install the Windows bundle and set PATH or COCE_ECHO_EXIFTOOL. See README.md.'
+        Write-Warning 'ExifTool не найден. Coce Echo запустится, но чтение и запись метаданных и обработка фотографий Media будут недоступны. Установите официальный комплект и задайте PATH или COCE_ECHO_EXIFTOOL; подробности — в README.md.'
     }
-    Write-Host 'Coce Echo is ready. Run .\scripts\run.ps1'
+    Write-Host 'Coce Echo готов. Запустите .\scripts\run.ps1'
 } finally {
     Pop-Location
 }
+
+# The optional ExifTool probe is allowed to return 1 when ExifTool is absent.
+# That warning must not make a successful application installation look failed.
+$global:LASTEXITCODE = 0

@@ -3,13 +3,13 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $python = Join-Path $root '.venv\Scripts\python.exe'
 if (-not (Test-Path -LiteralPath $python)) {
-    throw 'Run scripts\install.ps1 first.'
+    throw 'Окружение Coce Echo не найдено. Запустите .\scripts\install.ps1 из корня проекта.'
 }
 
 Push-Location -LiteralPath $root
 try {
     & $python -m streamlit run app.py
-    if ($LASTEXITCODE -ne 0) { throw "Streamlit exited with code $LASTEXITCODE." }
+    if ($LASTEXITCODE -ne 0) { throw "Streamlit завершился с кодом $LASTEXITCODE." }
 } finally {
     Pop-Location
 }
