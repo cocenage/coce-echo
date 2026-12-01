@@ -66,3 +66,7 @@ MIGRATIONS += (RESEARCH_SCHEMA,)
 from .watch.schema import SCHEMA as WATCH_SCHEMA
 
 MIGRATIONS += (WATCH_SCHEMA,)
+
+from .connect.schema import SCHEMA as CONNECT_SCHEMA
+
+MIGRATIONS += (CONNECT_SCHEMA,)

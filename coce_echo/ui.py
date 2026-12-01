@@ -121,6 +121,10 @@ def render_workspace(db: sqlite3.Connection, logger: logging.Logger) -> None:
         from .optimizer.ui import render_optimizer
 
         render_optimizer(db, project.id)
+    elif section == "Connect":
+        from .connect.ui import render_connect
+
+        render_connect(db, project.id, logger)
     elif section == "Watch":
         from .watch.ui import render_watch
 

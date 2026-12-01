@@ -197,6 +197,9 @@ def validate(db, pid, report, payload, origin, current=False):
         if not profile_url or row["target"] != normalize_url(profile_url):
             raise ValueError("Укажите URL карточки в профиле площадки и используйте его как цель.")
     row["subject"] = normalize_url(row["subject"]) if field == "alt" else ""
+    if field == "canonical":
+        from coce_echo.crawler.transport import checked_url
+        row["proposed"] = checked_url(row["proposed"])
     if field == "name":
         official = inputs.settings(db, pid, "facts").get("name")
         if not official or " ".join(row["proposed"].split()).casefold() != " ".join(official.split()).casefold():

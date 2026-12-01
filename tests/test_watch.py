@@ -170,7 +170,7 @@ def test_version_9_upgrade_preserves_research(tmp_path):
         db.execute("""INSERT INTO research_results(project_id,source_id,researched_at,information_source,origin,facts,limitations,imported_at)
                       VALUES(1,?,'2026-11-01','Карточка','chatgpt_research',?,'','2026-11-01')""", (sid, facts))
     with open_database(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 10
+        assert db.execute("PRAGMA user_version").fetchone()[0] == len(MIGRATIONS)
         assert db.execute("SELECT name FROM discovery_organizations WHERE project_id=1").fetchone()[0] == "Существующий"
         assert json.loads(db.execute("SELECT facts FROM research_results WHERE project_id=1").fetchone()[0]) == {"services": ["Йога"]}
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []

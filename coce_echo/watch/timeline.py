@@ -41,6 +41,16 @@ def events(db, pid, start=None, end=None):
         add(row["imported_at"], "position", "Добавлено наблюдение позиции", row["platform"], f"position:{row['id']}")
     for row in changes.all_changes(db, pid):
         add(row["observed_on"], "competitor_change", f"Изменение: {row['field']}", row["source_url"], row["evidence"])
+    from coce_echo.connect import service as connect
+
+    connect_labels = {"implemented": "Внедрение через Connect", "pending": "Ожидает проверки Connect",
+                      "verified": "Проверка Connect подтверждена", "mismatch": "Расхождение при проверке Connect",
+                      "cancelled": "Операция Connect отменена", "recovery": "Требуется восстановление Connect"}
+    for row in connect.events(db, pid):
+        state = row["status"]
+        if state in connect_labels:
+            add(row["occurred_at"], "implemented" if state == "implemented" else f"connect_{state}",
+                connect_labels[state], row["site"], f"connect:{row['operation_id']}/event:{row['id']}", row["detail"])
     return sorted(rows, key=lambda row: (row["date"], row["kind"], row["evidence"]), reverse=True)
 
 

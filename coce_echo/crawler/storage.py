@@ -2,6 +2,7 @@
 
 import json
 import sqlite3
+from contextlib import nullcontext
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 
@@ -50,11 +51,11 @@ def _now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def create_scan(db, project_id, url, settings: ScanSettings) -> int:
+def create_scan(db, project_id, url, settings: ScanSettings, *, commit=True) -> int:
     from .transport import checked_url
 
     url = checked_url(url)
-    with db:
+    with (db if commit else nullcontext()):
         return db.execute(
             "INSERT INTO crawl_scans (project_id, site_url, settings, created_at) VALUES (?, ?, ?, ?)",
             (project_id, url, json.dumps(asdict(settings)), _now()),

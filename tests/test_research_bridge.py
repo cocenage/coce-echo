@@ -135,7 +135,7 @@ def test_upgrade_from_version_8_preserves_registry_and_scans(tmp_path):
         db.execute("INSERT INTO discovery_organizations(project_id,name,city,discovered_at) VALUES(1,'Существующий зал','Пыть-Ях','2026-11-30')")
         db.execute("INSERT INTO crawl_scans(project_id,site_url,settings,created_at) VALUES(1,'https://example.org/','{}','2026-11-30')")
     with open_database(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 10
+        assert db.execute("PRAGMA user_version").fetchone()[0] == len(MIGRATIONS)
         assert db.execute("SELECT name FROM discovery_organizations WHERE project_id=1").fetchone()[0] == 'Существующий зал'
         assert db.execute("SELECT excluded_from_analysis FROM crawl_scans WHERE project_id=1").fetchone()[0] == 0
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []

@@ -43,7 +43,8 @@ def extract_html(html, url, site_url=None):
     meta = {}
     for tag in soup.find_all("meta", attrs={"name": True, "content": True}):
         meta.setdefault(tag["name"].lower(), []).append(tag["content"].strip())
-    canonical = soup.find("link", rel=lambda value: value and value.lower() == "canonical", href=True)
+    canonicals = soup.find_all("link", rel=lambda value: value and value.lower() == "canonical")
+    canonical = next((tag for tag in canonicals if tag.has_attr("href")), None)
     internal, external, followable = [], [], []
     seen = set()
     eligible = set()
@@ -89,5 +90,8 @@ def extract_html(html, url, site_url=None):
         "text": text, "internal_links": internal, "external_links": external,
         "followable_links": followable,
         "images": images, "canonical": _link(base, canonical["href"]) if canonical else "",
+        "seo_element_counts": {"title": len(soup.find_all("title")), "canonical": len(canonicals),
+                               "description": sum((tag.get("name") or "").lower() == "description"
+                                                  for tag in soup.find_all("meta"))},
         "meta_robots": meta.get("robots", []) + meta.get(USER_AGENT.split("/")[0].lower(), []), "structured_data": structured, "warnings": warnings,
     }

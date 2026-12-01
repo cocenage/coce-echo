@@ -20,6 +20,7 @@ WEBSITE = {
     "title": "Title", "description": "Meta Description", "h1": "H1", "h2": "H2", "h3": "H3",
     "content": "Основной контент", "alt": "ALT изображения", "internal_links": "Внутренние ссылки",
     "schema": "Schema.org / JSON-LD", "technical": "Техническое исправление", "landing": "Посадочная страница",
+    "canonical": "Canonical",
 }
 
 
