@@ -115,7 +115,7 @@ def test_migration_from_09(tmp_path):
         old.execute("PRAGMA user_version=10")
         old.execute("INSERT INTO watch_events(project_id,kind,occurred_on,title,details,created_at) VALUES(1,'other','2026-11-01','Saved','','2026-11-01')")
     with open_database(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 11
+        assert db.execute("PRAGMA user_version").fetchone()[0] == len(MIGRATIONS)
         assert db.execute("SELECT title FROM watch_events").fetchone()[0] == "Saved"
         assert not db.execute("PRAGMA foreign_key_check").fetchall()
 

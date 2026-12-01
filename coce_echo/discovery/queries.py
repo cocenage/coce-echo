@@ -4,6 +4,7 @@ import sqlite3
 from collections.abc import Iterable, Mapping
 
 from .normalization import text_key
+from .registry import atomic
 
 QUERY_CATEGORIES = (
     'Брендовые', 'Коммерческие', 'Географические', 'По услугам',
@@ -116,7 +117,7 @@ def _save_row(db: sqlite3.Connection, project_id: int, data: Mapping) -> int:
 def save_queries(db: sqlite3.Connection, project_id: int, rows: Iterable[Mapping]) -> list[dict]:
     """Atomically edit owned IDs and append new queries without resetting saved work."""
     _require_project(db, project_id)
-    with db:
+    with atomic(db):
         for row in rows:
             _save_row(db, project_id, row)
     return list_queries(db, project_id)
@@ -127,6 +128,6 @@ def save_query(db: sqlite3.Connection, project_id: int, data: Mapping, query_id:
     row = dict(data)
     if query_id is not None:
         row['id'] = query_id
-    with db:
+    with atomic(db):
         saved_id = _save_row(db, project_id, row)
     return next(row for row in list_queries(db, project_id) if row['id'] == saved_id)

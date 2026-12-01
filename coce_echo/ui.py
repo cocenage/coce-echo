@@ -15,6 +15,7 @@ MODULES = {
     "Media": "Оптимизация фотографий и метаданных.",
     "Optimizer": "Подготовка SEO-изменений.",
     "Connect": "Интеграция с вашими сайтами.",
+    "Automation": "Рабочие сценарии и действия проекта.",
     "Watch": "Обнаружение изменений.",
 }
 
@@ -121,6 +122,10 @@ def render_workspace(db: sqlite3.Connection, logger: logging.Logger) -> None:
         from .optimizer.ui import render_optimizer
 
         render_optimizer(db, project.id)
+    elif section == "Automation":
+        from .automation.ui import render
+
+        render(db, project.id)
     elif section == "Connect":
         from .connect.ui import render_connect
 

@@ -4,6 +4,7 @@ import json
 from io import BytesIO
 from pathlib import PureWindowsPath
 from uuid import uuid4
+from coce_echo.discovery.registry import atomic
 
 SCHEMA = (
     """CREATE TABLE media_assets (
@@ -185,7 +186,7 @@ def process(db, pid, ident, profile, settings):
                 "original_sha256":a["sha256"], "original_bytes":a["size"], "output_bytes":len(converted),
                 "saved_bytes":a["size"]-len(converted), "profile":profile, "settings":settings,
                 "verified_metadata":verified}
-    with db:
+    with atomic(db):
         return db.execute("""INSERT INTO media_results(project_id,asset_id,size,filename,manifest,output)
                              VALUES(?,?,?,?,?,?)""", (pid,ident,len(converted),name,json.dumps(manifest),converted)).lastrowid
 

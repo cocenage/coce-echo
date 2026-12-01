@@ -11,8 +11,11 @@ PLATFORMS = {
     "google": "Google Business Profile", "directory": "Городские справочники", "social": "Социальные сети",
 }
 FACTS = {"name": "Название", "address": "Адрес", "phone": "Телефон", "hours": "График",
-         "services": "Услуги", "links": "Ссылки", "advantages": "Конкурентные преимущества"}
-BRAND = {"style": "Правила стиля", "signature": "Подпись"}
+         "services": "Услуги", "links": "Ссылки", "advantages": "Конкурентные преимущества",
+         "contacts": "Другие подтверждённые контакты"}
+BRAND = {"style": "Правила стиля", "signature": "Подпись", "aliases": "Альтернативные написания",
+         "tone": "Тональность", "emoji": "Использование эмодзи", "forbidden": "Запрещённые формулировки",
+         "examples": "Утверждённые примеры"}
 LOCAL = {"name": "Название", "description": "Описание", "categories": "Категории",
          "services": "Услуги", "address": "Адрес", "phone": "Телефон", "hours": "График",
          "links": "Ссылки", "post": "Публикация", "photos": "Фотографии"}

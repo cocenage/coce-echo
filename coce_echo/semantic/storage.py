@@ -1,6 +1,7 @@
 """Project-owned keys, provenance, and reversible cluster assignments."""
 
 from datetime import datetime, timezone
+from coce_echo.discovery.registry import atomic
 
 from .analysis import groups, lemmas, normalize
 
@@ -70,7 +71,7 @@ def add_keywords(db, pid, rows, source):
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     status = "confirmed" if source in {"manual", "wordstat"} else "candidate"
     created = 0
-    with db:
+    with atomic(db):
         for phrase, normalized, region, ref, frequency in prepared:
             created += db.execute(
                 """INSERT INTO semantic_keywords(project_id, phrase, normalized, status) VALUES(?,?,?,?)

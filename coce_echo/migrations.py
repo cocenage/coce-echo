@@ -70,3 +70,7 @@ MIGRATIONS += (WATCH_SCHEMA,)
 from .connect.schema import SCHEMA as CONNECT_SCHEMA
 
 MIGRATIONS += (CONNECT_SCHEMA,)
+
+from .automation.schema import SCHEMA as AUTOMATION_SCHEMA
+
+MIGRATIONS += (AUTOMATION_SCHEMA,)
