@@ -121,7 +121,9 @@ def test_semantic_ui_import_and_edit(tmp_path, monkeypatch):
 
     monkeypatch.setenv("COCE_ECHO_DATA_DIR", str(tmp_path))
     app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py")).run()
-    app.radio(key="section").set_value("Semantic").run()
+    from ui_navigation import navigate
+
+    navigate(app, "Semantic")
     section = lambda: app.radio(key="semantic_section_1")
     section().set_value("Импорт и экспорт").run()
     app.text_area[0].input('{"schema_version":"0.4","keywords":[{"phrase":"спортзал"}]}')

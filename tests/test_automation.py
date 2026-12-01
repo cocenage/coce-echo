@@ -149,12 +149,22 @@ def test_local_workflow_links_but_does_not_repeat_connect(tmp_path):
 def test_automation_sections_and_workflow_ui(tmp_path, monkeypatch):
     monkeypatch.setenv("COCE_ECHO_DATA_DIR", str(tmp_path))
     app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py"), default_timeout=15).run()
-    app.radio(key="section").set_value("Automation").run()
+    from ui_navigation import navigate
+
+    navigate(app, "Automation")
     for section in ("Обзор", "Очередь действий", "Пакетное исследование", "Бренд", "Отзывы", "Сценарии"):
-        app.radio(key="automation_1").set_value(section).run()
+        navigate(app, section)
         assert not app.exception and not app.error
     next(button for button in app.button if button.label == "Начать новый запуск").click().run()
     next(button for button in app.button if button.label == "Выполнить шаг").click().run()
     assert not app.exception and not app.error
     with open_database(tmp_path / "coce-echo.sqlite3") as db:
         assert workflows.get(db, 1, 1)["steps"][0]["state"] == "done"
+        registry.save_source(db, 1, {"original_url": "https://maps.example.org/club", "source_type": "maps"})
+    app.run()
+    navigate(app, "Обзор")
+    next(button for button in app.button if button.label == "Открыть Research Bridge").click().run()
+    assert not app.exception and not app.error
+    assert app.radio(key="workspace").value == "Research"
+    assert app.radio(key="section").value == "Discovery"
+    assert app.radio(key="discovery_section_1").value == "Исследования источников"

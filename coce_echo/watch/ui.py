@@ -281,7 +281,8 @@ def _monitoring(db, pid):
 
 def render_watch(db, pid):
     st.title("Watch")
-    section = st.radio("Раздел Watch", SECTIONS, key=f"watch_section_{pid}")
+    section = st.radio("Раздел Watch", SECTIONS, horizontal=True, label_visibility="collapsed",
+                       key=f"watch_section_{pid}")
     try:
         if section == "Мониторинг":
             _monitoring(db, pid)

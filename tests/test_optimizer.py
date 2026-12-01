@@ -196,7 +196,9 @@ def test_optimizer_workspace_in_app(tmp_path, monkeypatch):
     with open_database(tmp_path / "coce-echo.sqlite3") as db:
         intelligence.create(db, 1, scan(db, "Старый Title"), [])
     app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py")).run()
-    app.radio(key="section").set_value("Optimizer").run()
+    from ui_navigation import navigate
+
+    navigate(app, "Optimizer")
     def field(widgets, label):
         return next(widget for widget in widgets if widget.label == label)
     field(app.text_input, "Название пакета").input("Пакет для разработчика")

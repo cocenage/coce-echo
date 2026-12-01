@@ -98,7 +98,15 @@ def _results(path, project_id, scan_id, was_active):
         rows = {row["id"]: row for row in pages}
         selected = st.selectbox("Снимок страницы", list(rows), format_func=lambda key: rows[key]["url"], key=f"page_{project_id}_{scan_id}")
         data = rows[selected]["data"]
-        st.json({label: data[key] for key, label in EXTRACTED.items() if key in data})
+        extracted = []
+        for key, label in EXTRACTED.items():
+            if key not in data:
+                continue
+            value = data[key]
+            if isinstance(value, (dict, list)):
+                value = "; ".join(map(str, value))
+            extracted.append({"Поле": label, "Содержание": value})
+        st.dataframe(extracted, hide_index=True)
     csv_button, json_button = st.columns(2)
     csv_button.download_button("Экспорт CSV", lambda: _csv(pages), file_name=f"crawl-{scan_id}.csv", mime="text/csv")
     json_button.download_button(

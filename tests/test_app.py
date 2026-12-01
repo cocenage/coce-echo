@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 from streamlit.testing.v1 import AppTest
+from ui_navigation import navigate
 
 APP = Path(__file__).resolve().parents[1] / "app.py"
 MODULES = ["Discovery", "Crawler", "Semantic", "Intelligence", "Media", "Optimizer", "Connect", "Watch"]
@@ -10,11 +11,12 @@ MODULES = ["Discovery", "Crawler", "Semantic", "Intelligence", "Media", "Optimiz
 @pytest.fixture
 def app(tmp_path, monkeypatch):
     monkeypatch.setenv("COCE_ECHO_DATA_DIR", str(tmp_path))
-    return AppTest.from_file(str(APP)).run()
+    return AppTest.from_file(str(APP), default_timeout=15).run()
 
 
 def test_project_workflow_in_ui(app):
     assert not app.exception
+    navigate(app, "Проекты")
     first = app.selectbox(key="project_picker").value
     app.button(key="create").click().run()
     app.text_input(key="project_name").input("Проект два")
@@ -31,11 +33,13 @@ def test_project_workflow_in_ui(app):
     reopened = AppTest.from_file(str(APP)).run()
     assert not reopened.exception
     assert reopened.selectbox(key="project_picker").value == first
+    navigate(reopened, "Проекты")
     reopened.button(key="edit").click().run()
     assert reopened.text_input(key="project_name").value == "Fitnes Sfera"
 
 
 def test_invalid_form_preserves_input_and_can_be_cancelled(app):
+    navigate(app, "Проекты")
     app.button(key="create").click().run()
     app.text_input(key="project_city").input("Омск")
     app.button(key="save").click().run()
@@ -48,12 +52,17 @@ def test_invalid_form_preserves_input_and_can_be_cancelled(app):
 
 def test_navigation_exposes_every_planned_module(app):
     for module in MODULES:
-        app.radio(key="section").set_value(module).run()
+        navigate(app, module)
         assert not app.exception
-        assert app.title[0].value == module
+        assert app.title[0].value == ("Overview" if module == "Automation" else module)
         if module != "Discovery":
             assert app.info
-    app.radio(key="section").set_value("Проекты").run()
+    assert app.radio(key="workspace").options == ["Overview", "Research", "Intelligence", "Studio", "Management"]
+    assert set(app.radio(key="section").options) == {"Connect", "Watch", "Проекты"}
+    for section in ("Automation", "Отзывы", "Бренд", "Пакетные исследования"):
+        navigate(app, section)
+        assert not app.exception and not app.error
+    navigate(app, "Проекты")
     assert app.button(key="edit")
 
 

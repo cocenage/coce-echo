@@ -14,15 +14,26 @@ SECTIONS = ("Обзор", "Сценарии", "Очередь действий",
 
 def _route(pid, module):
     if module in SECTIONS:
-        st.session_state["section"] = "Automation"
+        root_sections = {"Обзор": ("Overview", "Обзор"), "Сценарии": ("Overview", "Сценарии"),
+                         "Очередь действий": ("Overview", "Очередь действий"),
+                         "Пакетное исследование": ("Research", "Пакетные исследования"),
+                         "Бренд": ("Studio", "Бренд"), "Отзывы": ("Studio", "Отзывы")}
+        area, root_section = root_sections[module]
+        st.session_state["workspace"] = area
+        st.session_state["section"] = root_section
         st.session_state[f"automation_{pid}"] = module
     elif module == "Research Bridge":
+        st.session_state["workspace"] = "Research"
         st.session_state["section"] = "Discovery"
         st.session_state[f"discovery_section_{pid}"] = "Исследования источников"
     elif module == "Реестр отзывов":
-        st.session_state["section"] = "Optimizer"
-        st.session_state[f"optimizer_section_{pid}"] = "Отзывы"
+        st.session_state["workspace"] = "Studio"
+        st.session_state["section"] = "Отзывы"
+        st.session_state[f"automation_{pid}"] = "Отзывы"
     else:
+        from coce_echo.ui import SECTION_WORKSPACE
+
+        st.session_state["workspace"] = SECTION_WORKSPACE[module]
         st.session_state["section"] = module
         if module == "Watch":
             st.session_state[f"watch_section_{pid}"] = "Мониторинг"
@@ -181,7 +192,8 @@ def _reviews(db, pid):
                 st.info("Черновики импортированы. Утвердите ответы по одному.")
             elif raw := _read_response("JSON ответов", f"automation_review_output_{ident}"):
                 plan = reviews.preview(db, pid, ident, raw)
-                st.json(plan)
+                st.dataframe([{"Отзыв №": review_id, "Подготовленный ответ": answer}
+                              for review_id, answer in plan.items()], hide_index=True)
                 if st.button("Сохранить черновики"):
                     reviews.apply(db, pid, ident, raw)
                     st.rerun()
@@ -234,7 +246,11 @@ def _workflows(db, pid):
             st.warning(row["error"])
         if row["result"] is not None:
             with st.expander(f"Результат: {workflows.LABELS[row['name']][0]}"):
-                st.json(row["result"])
+                result = row["result"]
+                st.dataframe([{"Показатель": key.replace("_", " ").capitalize(),
+                               "Результат": value if isinstance(value, (str, int, float, bool)) else "Сохранено"}
+                              for key, value in result.items()] if isinstance(result, dict) else
+                             [{"Показатель": "Состояние", "Результат": "Этап завершён"}], hide_index=True)
     with st.expander("Журнал запуска"):
         st.dataframe(common.history(db, pid, "run", ident), hide_index=True)
     if run["state"] == "cancelled" and st.button("Продолжить с незавершённого шага"):
@@ -254,9 +270,10 @@ def _workflows(db, pid):
             st.rerun()
 
 
-def render(db, pid):
-    st.title("Automation")
-    section = st.radio("Раздел Automation", SECTIONS, key=f"automation_{pid}")
+def render(db, pid, selected_section=None):
+    section = (st.radio("Раздел Automation", SECTIONS, key=f"automation_{pid}")
+               if selected_section is None else selected_section)
+    st.title("Overview" if section == "Обзор" else "Automation")
     handlers = dict(zip(SECTIONS, (_summary, _workflows, _actions, _batch, _brand, _reviews)))
     try:
         handlers[section](db, pid)

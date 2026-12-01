@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from streamlit.testing.v1 import AppTest
+from ui_navigation import navigate
 
 from coce_echo.connect import bridge, local, service, verification
 from coce_echo.crawler import storage as crawl
@@ -241,7 +242,7 @@ def test_verification_starts_standard_crawler_after_deployment(site, monkeypatch
 def test_connect_sections_render(tmp_path, monkeypatch):
     monkeypatch.setenv("COCE_ECHO_DATA_DIR", str(tmp_path))
     app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py"), default_timeout=15).run()
-    app.radio(key="section").set_value("Connect").run()
+    navigate(app, "Connect")
     for section in ("Подключения", "Пакеты к внедрению", "Предварительный просмотр", "История операций",
                     "Проверка результатов", "Резервные копии"):
         app.radio(key="connect_section_1").set_value(section).run()
@@ -252,7 +253,7 @@ def test_connect_ui_applies_selected_file(site, monkeypatch):
     _, root, _, _ = site
     monkeypatch.setenv("COCE_ECHO_DATA_DIR", str(root.parent))
     app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py"), default_timeout=15).run()
-    app.radio(key="section").set_value("Connect").run()
+    navigate(app, "Connect")
     app.radio(key="connect_section_1").set_value("Предварительный просмотр").run()
     app.text_input(key="connect_plan_1_1_1_path_0").set_value("index.html")
     next(button for button in app.button if button.label == "Проверить и показать разницу").click().run()

@@ -4,6 +4,7 @@ import streamlit as st
 
 from coce_echo.discovery.profiles import get_profile
 from coce_echo.semantic import storage as semantic
+from coce_echo.ui_details import show as show_details
 from . import engine, exchange, library
 
 
@@ -49,7 +50,7 @@ def _library(db,pid):
     row = next(r for r in rows if r["id"]==ident)
     st.image(library.thumbnail(db,pid,ident),caption=f'{row["format"]} · {row["width"]} × {row["height"]} · {row["size"]} байт')
     if st.button("Прочитать метаданные оригинала",disabled=not engine.executable()):
-        st.json(engine.inspect_metadata(library.original(db,pid,ident),row["format"]),expanded=False)
+        show_details(engine.inspect_metadata(library.original(db,pid,ident),row["format"]))
     _edit(db,pid,row)
 
 
@@ -130,7 +131,7 @@ def _history(db,pid):
     output = library.result_bytes(db,pid,ident)
     b.image(output,caption=f'Результат · {m["width"]} × {m["height"]} · {r["size"]} байт')
     st.text(f'Экономия: {m["saved_bytes"]} байт ({100*m["saved_bytes"]/m["original_bytes"]:.1f} %)')
-    st.json(m["verified_metadata"],expanded=False)
+    show_details(m["verified_metadata"])
     st.download_button("Скачать изображение",output,file_name=r["filename"],mime="image/"+m["settings"]["format"].lower())
     ids = st.multiselect("Результаты для экспорта",list(labels),format_func=labels.get,key=f"media_export_{pid}")
     if ids:
@@ -167,7 +168,11 @@ def _chat(db,pid):
     if raw:
         proposals = exchange.preview(db,pid,raw)
         st.subheader("Предварительный просмотр")
-        st.json(proposals)
+        fields = {"filename": "Имя файла", "description": "Описание", "alt": "ALT",
+                  "keywords": "Ключевые слова"}
+        st.dataframe([{"Фотография": labels.get(ident, ident), "Поле": fields.get(field, field),
+                       "Предложение": "; ".join(map(str, value)) if isinstance(value, list) else value}
+                      for ident, patch in proposals.items() for field, value in patch.items()], hide_index=True)
         if st.button("Подтвердить и применить предложения"):
             count = exchange.apply(db,pid,raw)
             st.success(f"Обновлено карточек: {count}.")
@@ -180,7 +185,8 @@ def render_media(db,pid):
     if notice := st.session_state.pop("media_notice",None):
         st.success(notice)
     pages = {"Библиотека":_library,"Обработка":_processing,"История и экспорт":_history,"Обмен с ChatGPT":_chat}
-    section = st.radio("Image Engine",list(pages),key=f"media_section_{pid}")
+    section = st.radio("Image Engine", list(pages), horizontal=True, label_visibility="collapsed",
+                       key=f"media_section_{pid}")
     try:
         pages[section](db,pid)
     except (OSError,ValueError) as error:

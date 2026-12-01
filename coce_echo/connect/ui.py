@@ -9,6 +9,7 @@ import streamlit as st
 from coce_echo.database import open_database
 from coce_echo.media.library import history, result_bytes
 from coce_echo.optimizer import inputs, store
+from coce_echo.ui_details import show as show_details
 
 from . import bridge, local, service, verification
 
@@ -43,9 +44,9 @@ def _materials(db, pid, rows, photos):
             st.write("Связанные ключи")
             st.text(", ".join(row["keywords"]) or "Нет связанных ключей")
             st.write("Доказательства из аудита")
-            st.json(row["evidence"], expanded=False)
+            show_details(row["evidence"])
             if row["field"] == "review_response":
-                st.json(row["basis"].get("context", {}).get("review", {}), expanded=False)
+                show_details(row["basis"].get("context", {}).get("review", {}))
     if not photos:
         return
     media = {row["id"]: row for row in history(db, pid)}
@@ -226,7 +227,7 @@ def _operation_page(db, pid, section, logger):
             if st.button("Сравнить с новыми снимками"):
                 result = verification.verify(db, pid, oid)
                 st.write(service.STATUSES[result["status"]])
-                st.json(result["checks"])
+                show_details(result["checks"])
         manual = [row for row in op["payload"]["changes"] if row not in supported]
         if manual:
             with st.form(f"connect_manual_check_{oid}"):
@@ -239,14 +240,15 @@ def _operation_page(db, pid, section, logger):
                 if st.form_submit_button("Сравнить ручные наблюдения"):
                     result = verification.verify_manual(db, pid, oid, checks)
                     st.write(service.STATUSES[result["status"]])
-                    st.json(result["checks"])
+                    show_details(result["checks"])
 
 
 def render_connect(db, pid, logger):
     st.title("Connect")
     if notice := st.session_state.pop("connect_notice", None):
         st.success(notice)
-    section = st.radio("Раздел Connect", SECTIONS, key=f"connect_section_{pid}")
+    section = st.radio("Раздел Connect", SECTIONS, horizontal=True, label_visibility="collapsed",
+                       key=f"connect_section_{pid}")
     try:
         if section == "Подключения":
             _connections(db, pid)

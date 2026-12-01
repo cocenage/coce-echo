@@ -171,7 +171,9 @@ def test_crawler_ui_rejects_private_address_and_opens_history(tmp_path, monkeypa
 
     monkeypatch.setenv("COCE_ECHO_DATA_DIR", str(tmp_path))
     app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py")).run()
-    app.radio(key="section").set_value("Crawler").run()
+    from ui_navigation import navigate
+
+    navigate(app, "Crawler")
     assert app.number_input[0].value == 50
     app.text_input[0].input("http://127.0.0.1/")
     app.button[0].click().run()
@@ -187,7 +189,7 @@ def test_crawler_ui_rejects_private_address_and_opens_history(tmp_path, monkeypa
         storage.finish_scan(db, 1, scan, "completed", [])
     app.run()
     assert not app.exception and app.dataframe
-    assert json.loads(app.json[0].value)["Title"] == "Снимок для теста"
+    assert "Снимок для теста" in str([table.value for table in app.dataframe])
 
 
 def test_cancel_after_worker_disappears_keeps_only_committed_pages(tmp_path):

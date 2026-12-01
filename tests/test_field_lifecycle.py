@@ -94,7 +94,9 @@ def test_full_lifecycle(tmp_path, monkeypatch):
 
     # Run the production Streamlit import handlers (including their source identifiers).
     app = AppTest.from_file(str(ROOT / "app.py")).run()
-    app.radio(key="section").set_value("Semantic").run()
+    from ui_navigation import navigate
+
+    navigate(app, "Semantic")
     app.radio(key=f"semantic_section_{project}").set_value("Импорт и экспорт").run()
     for label in ("Добавить включённые запросы Discovery", "Извлечь кандидатов Crawler"):
         if "Crawler" in label:

@@ -19,6 +19,48 @@ MODULES = {
     "Watch": "Обнаружение изменений.",
 }
 
+WORKSPACES = {
+    "Overview": ("Обзор", "Сценарии", "Очередь действий"),
+    "Research": ("Discovery", "Crawler", "Пакетные исследования"),
+    "Intelligence": ("Semantic", "Intelligence"),
+    "Studio": ("Media", "Отзывы", "Optimizer", "Бренд"),
+    "Management": ("Connect", "Watch", "Проекты"),
+}
+DEFAULT_SECTION = {area: sections[0] for area, sections in WORKSPACES.items()}
+SECTION_WORKSPACE = {section: area for area, sections in WORKSPACES.items() for section in sections}
+
+
+def _area_changed() -> None:
+    area = st.session_state.workspace
+    current = st.session_state.get("section")
+    if current not in WORKSPACES[area]:
+        st.session_state.section = DEFAULT_SECTION[area]
+    _set_form()
+
+
+def _section_changed() -> None:
+    _set_form()
+
+
+def navigate_to(section: str, project_id: int, subsection: str | None = None) -> None:
+    """Keep the active project and open an existing screen from a related object."""
+    area = SECTION_WORKSPACE[section]
+    st.session_state.workspace = area
+    st.session_state.section = section
+    if subsection:
+        key = {
+            "Discovery": f"discovery_section_{project_id}",
+            "Automation": f"automation_{project_id}",
+            "Connect": f"connect_section_{project_id}",
+            "Watch": f"watch_section_{project_id}",
+            "Intelligence": f"int_section_{project_id}",
+            "Optimizer": f"optimizer_section_{project_id}",
+            "Semantic": f"semantic_section_{project_id}",
+        }.get(section)
+        if key:
+            st.session_state[key] = subsection
+    _set_form()
+
 
 def _set_form(target: str | int | None = None) -> None:
     st.session_state.form_target = target
@@ -82,6 +124,12 @@ def render_workspace(db: sqlite3.Connection, logger: logging.Logger) -> None:
         st.session_state.project_picker = active_id
         _set_form()
 
+    previous_section = st.session_state.get("section")
+    if st.session_state.get("workspace") not in WORKSPACES:
+        st.session_state.workspace = SECTION_WORKSPACE.get(previous_section, "Overview")
+    if previous_section not in WORKSPACES[st.session_state.workspace]:
+        st.session_state.section = DEFAULT_SECTION[st.session_state.workspace]
+
     with st.sidebar:
         st.header("Coce Echo")
         st.caption(f"Версия {__version__}")
@@ -91,7 +139,11 @@ def render_workspace(db: sqlite3.Connection, logger: logging.Logger) -> None:
             on_change=_request_switch,
         )
         st.divider()
-        section = st.radio("Раздел", ["Проекты", *MODULES], key="section", on_change=_set_form)
+        st.radio("Workspace", list(WORKSPACES), key="workspace", on_change=_area_changed)
+
+    st.caption(f"{project.name} · {project.city}")
+    section = st.radio("Раздел", WORKSPACES[st.session_state.workspace], horizontal=True,
+                       key="section", on_change=_section_changed, label_visibility="collapsed")
 
     if notice := st.session_state.pop("notice", None):
         st.success(notice)
@@ -122,10 +174,11 @@ def render_workspace(db: sqlite3.Connection, logger: logging.Logger) -> None:
         from .optimizer.ui import render_optimizer
 
         render_optimizer(db, project.id)
-    elif section == "Automation":
+    elif section in {"Обзор", "Сценарии", "Очередь действий", "Пакетные исследования", "Бренд", "Отзывы"}:
         from .automation.ui import render
 
-        render(db, project.id)
+        automation_page = {"Пакетные исследования": "Пакетное исследование"}.get(section, section)
+        render(db, project.id, selected_section=automation_page)
     elif section == "Connect":
         from .connect.ui import render_connect
 

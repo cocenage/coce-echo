@@ -14,7 +14,7 @@ get_logger = st.cache_resource(create_logger)
 
 
 def main() -> None:
-    st.set_page_config(page_title="Coce Echo", page_icon="◉", layout="centered")
+    st.set_page_config(page_title="Coce Echo", page_icon="◉", layout="wide")
     data = Path(os.environ.get("COCE_ECHO_DATA_DIR", ROOT / "data"))
     try:
         logger = get_logger(data / "logs")

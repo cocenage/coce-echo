@@ -94,6 +94,24 @@ def organizations_page(db, pid):
                 st.warning("Найдены возможные дубли. Проверьте их перед объединением.")
                 st.dataframe(matches)
             _saved()
+    if row:
+        linked_sources = [source for source in registry.list_sources(db, pid)
+                          if source["organization_id"] == row["id"]]
+        st.subheader("Связанные разделы")
+        st.caption("Источники, исследования, снимки, семантика и аудиты организации.")
+        columns = st.columns(5)
+        source_id = linked_sources[0]["id"] if linked_sources else None
+        columns[0].button("Источники", key=f"org_sources_{pid}_{row['id']}", on_click=_open_org_sources,
+                          args=(pid, source_id))
+        columns[1].button("Исследования", key=f"org_research_{pid}_{row['id']}", on_click=_open_org_research,
+                          args=(pid, source_id))
+        from coce_echo.ui import navigate_to
+        columns[2].button("Снимки", key=f"org_scans_{pid}_{row['id']}", on_click=navigate_to,
+                          args=("Crawler", pid))
+        columns[3].button("Семантика", key=f"org_semantic_{pid}_{row['id']}", on_click=navigate_to,
+                          args=("Semantic", pid))
+        columns[4].button("Аудиты", key=f"org_audits_{pid}_{row['id']}", on_click=navigate_to,
+                          args=("Intelligence", pid))
     if len(rows) > 1:
         with st.expander("Объединение дублей"):
             ids = [r["id"] for r in rows]
@@ -126,9 +144,26 @@ def sources_page(db, pid):
             _saved()
 
 
+def _open_org_sources(pid, source_id):
+    from coce_echo.ui import navigate_to
+
+    navigate_to("Discovery", pid, "Интернет-источники")
+    if source_id is not None:
+        st.session_state[f"source_choice_{pid}"] = source_id
+
+
+def _open_org_research(pid, source_id):
+    from coce_echo.ui import navigate_to
+
+    navigate_to("Discovery", pid, "Исследования источников")
+    if source_id is not None:
+        st.session_state[f"research_source_{pid}"] = source_id
+
+
 def render_discovery(db, pid):
     st.title("Discovery")
-    section = st.radio("Исследование", ["Профиль исследования", "Поисковые запросы", "Конкуренты", "Интернет-источники", "Цифровые профили", "Исследования источников", "Импорт и экспорт", "Журнал исследований"], key=f"discovery_section_{pid}")
+    section = st.radio("Исследование", ["Профиль исследования", "Поисковые запросы", "Конкуренты", "Интернет-источники", "Цифровые профили", "Исследования источников", "Импорт и экспорт", "Журнал исследований"],
+                       horizontal=True, label_visibility="collapsed", key=f"discovery_section_{pid}")
     try:
         if section == "Профиль исследования":
             profile_page(db, pid)
@@ -228,7 +263,15 @@ def research_page(db, pid):
             st.error(str(error))
             return
         st.subheader("Предварительный просмотр")
-        st.json(preview)
+        fact_rows = []
+        for field, value in preview["facts"].items():
+            if isinstance(value, dict):
+                value = ", ".join(f"{key}: {item}" for key, item in value.items())
+            elif isinstance(value, list):
+                value = "; ".join(map(str, value))
+            fact_rows.append({"Поле": field, "Сведения": value})
+        st.dataframe(fact_rows or [{"Поле": "Сведения", "Сведения": "В ответе нет извлечённых данных"}],
+                     hide_index=True)
         matching = [job for job in jobs if job["source_id"] == preview["source_id"] and not job["result_id"]]
         linked = st.selectbox("Связать с заданием", [None, *(job["id"] for job in matching)],
                               format_func=lambda i: "Без задания" if i is None else f"Задание №{i}")
@@ -261,4 +304,6 @@ def profiles_page(db, pid):
                       for row in rows], hide_index=True)
     if profile["conflicts"]:
         st.warning("Обнаружены противоречащие сведения. Проверьте источники вручную.")
-        st.json(profile["conflicts"], expanded=False)
+        st.dataframe([{"Поле": field, "Значение": str(row["value"]), "Источник": row["information_source"],
+                       "URL": row["source_url"], "Дата": row["observed_at"]}
+                      for field, rows in profile["conflicts"].items() for row in rows], hide_index=True)

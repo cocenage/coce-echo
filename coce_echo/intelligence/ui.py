@@ -2,6 +2,7 @@ import json
 
 import streamlit as st
 
+from coce_echo.ui_details import show as show_details
 from coce_echo.crawler.storage import list_scans
 from coce_echo.discovery.profiles import get_profile
 from . import engine, exchange, store
@@ -10,7 +11,7 @@ from . import engine, exchange, store
 def _proof(refs, index, widget):
     if refs:
         ref = st.selectbox("Доказательство", list(dict.fromkeys(refs)), key=widget)
-        st.json(index[ref], expanded=False)
+        show_details(index[ref])
 
 
 def _compare(report, index, widget):
@@ -96,7 +97,8 @@ def _audit(report, index, widget):
     st.dataframe([{"Снимок": f["scan_id"], "Уровень": engine.SEVERITY[f["severity"]],
                    "Проверка": f["description"], "URL": f["target_url"]} for f in rows], hide_index=True)
     i = st.selectbox("Наблюдение", range(len(rows)), format_func=lambda n: f'{rows[n]["description"]} · {rows[n]["target_url"]}')
-    st.json({"Исходное значение": rows[i]["observed"]})
+    st.write("Исходное наблюдение")
+    show_details(rows[i]["observed"])
     _proof(rows[i]["evidence"], index, widget)
 
 
@@ -116,14 +118,25 @@ def _opportunities(db, pid, report, index, widget):
     item_id = st.selectbox("Карточка возможности", list(rows), format_func=lambda i: f'№{i} · {rows[i]["description"]}')
     item = rows[item_id]
     if item.get("observation"):
-        st.json(item["observation"], expanded=False)
+        show_details(item["observation"])
     _proof(item["evidence"], index, widget)
+    st.button("Подготовить изменение в Optimizer", key=f"int_to_optimizer_{pid}_{report['audit_id']}_{item_id}",
+              on_click=_prepare_optimizer, args=(pid, report["audit_id"], item_id))
     options = list(engine.STATUS)
     new = st.selectbox("Изменить статус", options, index=options.index(item["status"]), format_func=engine.STATUS.get,
                        key=f"int_status_{item_id}")
     if st.button("Сохранить статус"):
         store.set_status(db, pid, report["audit_id"], item_id, new)
         st.rerun()
+
+
+def _prepare_optimizer(pid, audit_id, opportunity_id):
+    from coce_echo.ui import navigate_to
+
+    st.session_state[f"optimizer_seed_{pid}"] = {"audit_id": audit_id, "opportunity_id": opportunity_id}
+    st.session_state[f"optimizer_new_audit_{pid}"] = audit_id
+    st.session_state[f"optimizer_opportunity_{audit_id}"] = opportunity_id
+    navigate_to("Optimizer", pid, "Пакеты")
 
 
 def _exchange(db, pid, report, widget):
@@ -136,7 +149,11 @@ def _exchange(db, pid, report, widget):
     if raw:
         items = exchange.preview(report, raw)
         st.subheader("Предварительный просмотр")
-        st.json(items, expanded=False)
+        st.dataframe([{"Рекомендация": item.get("description", ""),
+                       "Категория": engine.CATEGORIES.get(item.get("category"), "Другая"),
+                       "Приоритет": engine.PRIORITY.get(item.get("priority"), "Не указан"),
+                       "Целевая страница": item.get("target_url", "")}
+                      for item in items], hide_index=True)
         if st.button("Импортировать рекомендации", disabled=not items):
             count = exchange.apply(db, pid, report["audit_id"], raw)
             st.success(f"Добавлено рекомендаций: {count}.")
@@ -184,7 +201,8 @@ def render_intelligence(db, pid):
                             format_func=lambda i: f'№{i} · {history[i]["site_url"]} · {history[i]["created_at"]} UTC')
     report = store.load(db, pid, selected)
     sections = ["Обзор", "Сравнение сайтов", "Цифровое присутствие", "Покрытие кластеров", "Технический аудит", "Возможности", "Обмен с ChatGPT"]
-    section = st.radio("Раздел аудита", sections, key=f"int_section_{pid}")
+    section = st.radio("Раздел аудита", sections, horizontal=True, label_visibility="collapsed",
+                       key=f"int_section_{pid}")
     index = engine.evidence_index(report["inputs"])
     widget = f"int_{pid}_{selected}_{section}"
     try:

@@ -219,7 +219,8 @@ def _html_pages(db, pid, scan):
 def render_semantic(db, pid):
     st.title("Semantic")
     pages = {"Ключи": _keywords, "Кластеры": _clusters, "Импорт и экспорт": _import_export, "Покрытие": _coverage}
-    section = st.radio("Семантическое ядро", list(pages), key=f"semantic_section_{pid}")
+    section = st.radio("Семантическое ядро", list(pages), horizontal=True, label_visibility="collapsed",
+                       key=f"semantic_section_{pid}")
     if notice := st.session_state.pop("semantic_notice", None):
         st.success(notice)
     try:

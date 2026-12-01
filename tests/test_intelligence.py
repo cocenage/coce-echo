@@ -166,7 +166,9 @@ def test_intelligence_ui(tmp_path, monkeypatch):
         crawl.save_page(db,1,scan,page(1,url,html("")))
         crawl.finish_scan(db,1,scan,"completed",[])
     app = AppTest.from_file(str(Path(__file__).resolve().parents[1]/"app.py")).run()
-    app.radio(key="section").set_value("Intelligence").run()
+    from ui_navigation import navigate
+
+    navigate(app, "Intelligence")
     next(b for b in app.button if b.label=="Создать аудит").click().run()
     assert not app.exception and app.dataframe
     for section in ("Сравнение сайтов","Покрытие кластеров","Технический аудит","Возможности","Обмен с ChatGPT"):
@@ -177,6 +179,6 @@ def test_intelligence_ui(tmp_path, monkeypatch):
     payload = {"schema_version":"0.5","audit_token":audit["audit_token"],"recommendations":[
         {"description":"Проверить главную","priority":"normal","complexity":"low","target_url":url,"evidence":["scan:1/page:1"]}]}
     app.text_area[0].input(json.dumps(payload)).run()
-    assert app.json and not app.exception
+    assert app.dataframe and not app.exception
     next(b for b in app.button if b.label=="Импортировать рекомендации").click().run()
     assert app.success and not app.exception

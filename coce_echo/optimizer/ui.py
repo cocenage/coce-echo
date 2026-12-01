@@ -10,6 +10,7 @@ from coce_echo.intelligence import store as intelligence
 from coce_echo.intelligence.engine import evidence_index
 from coce_echo.media import library as media
 from coce_echo.semantic import storage as semantic
+from coce_echo.ui_details import show as show_details
 
 from . import exchange, inputs, store
 
@@ -68,7 +69,12 @@ def _pick_package(db, pid):
             st.info("Создайте аудит в Intelligence, чтобы открыть новый пакет.")
         else:
             with st.form(f"optimizer_new_{pid}"):
-                audit_id = st.selectbox("Аудит Intelligence", list(audits), format_func=lambda i: f'№{i} · {audits[i]["site_url"]}')
+                seed = st.session_state.get(f"optimizer_seed_{pid}", {})
+                default_audit = seed.get("audit_id")
+                audit_id = st.selectbox("Аудит Intelligence", list(audits),
+                                        index=list(audits).index(default_audit) if default_audit in audits else 0,
+                                        key=f"optimizer_new_audit_{pid}",
+                                        format_func=lambda i: f'№{i} · {audits[i]["site_url"]}')
                 name = st.text_input("Название пакета")
                 if st.form_submit_button("Создать пакет"):
                     ident = store.create(db, pid, audit_id, name)
@@ -181,7 +187,7 @@ def _workspace(db, pid, package_id, report):
     row = rows[ident]
     if row["stale"]:
         st.warning("Исходные данные изменились. Сохраните черновик с актуальным наблюдением.")
-        st.json(store.source(db, pid, report, row, current=True), expanded=False)
+        show_details(store.source(db, pid, report, row, current=True))
     for match in store.duplicates(db, pid, package_id, report, row):
         st.warning(match)
     if row["field"] == "review_response":
@@ -194,8 +200,8 @@ def _workspace(db, pid, package_id, report):
     with st.expander("Доказательства и история"):
         evidence = evidence_index(report["inputs"])
         if row["evidence"]:
-            st.json({key: evidence[key] for key in row["evidence"]}, expanded=False)
-        st.json(store.history(db, pid, package_id, ident), expanded=False)
+            show_details({key: evidence[key] for key in row["evidence"]})
+        show_details(store.history(db, pid, package_id, ident))
     statuses = store.NEXT[row["status"]]
     if statuses:
         with st.form(f"optimizer_status_{package_id}_{ident}_{row['revision']}"):
@@ -209,6 +215,12 @@ def _workspace(db, pid, package_id, report):
     if row["status"] not in {"implemented", "verified"}:
         with st.expander("Редактировать изменение"):
             _editor(db, pid, package_id, report, row)
+    if row["status"] in {"approved", "implemented", "pending_verification", "verified", "mismatch"}:
+        from coce_echo.ui import navigate_to
+
+        target = "Проверка результатов" if row["status"] != "approved" else "Пакеты к внедрению"
+        st.button("Открыть внедрение и проверку", key=f"optimizer_to_connect_{pid}_{ident}",
+                  on_click=navigate_to, args=("Connect", pid, target))
 
 
 def _photos(db, pid, package_id, report):
@@ -254,7 +266,7 @@ def _chat(db, pid, package_id):
     previous = st.session_state.get(key)
     if raw and previous and previous[0] == raw:
         st.subheader("Предварительный просмотр")
-        st.json(previous[2], expanded=False)
+        show_details(previous[2])
         if st.button("Сохранить предложения как черновики"):
             ids = exchange.import_drafts(db, pid, package_id, raw, previous[1])
             st.session_state.pop(key, None)
@@ -282,7 +294,8 @@ def render_optimizer(db, pid):
     st.title("Optimizer")
     if notice := st.session_state.pop("optimizer_notice", None):
         st.success(notice)
-    section = st.radio("Рабочая область", ["Пакеты", "Факты и площадки", "Отзывы"], key=f"optimizer_section_{pid}")
+    section = st.radio("Рабочая область", ["Пакеты", "Факты и площадки", "Отзывы"], horizontal=True,
+                       label_visibility="collapsed", key=f"optimizer_section_{pid}")
     try:
         if section == "Факты и площадки":
             _profiles(db, pid)
@@ -293,6 +306,7 @@ def render_optimizer(db, pid):
             if package_id is None:
                 return
             page = st.radio("Раздел пакета", ["Изменения", "Фотографии", "Обмен с ChatGPT", "Экспорт"], horizontal=True,
+                            label_visibility="collapsed",
                             key=f"optimizer_page_{package_id}")
             if page == "Изменения":
                 _workspace(db, pid, package_id, store.audit(db, pid, package_id))
